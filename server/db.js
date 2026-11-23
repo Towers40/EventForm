@@ -116,6 +116,26 @@ export async function initDb() {
         received_at INTEGER NOT NULL
       )`,
     },
+    {
+      // Sugerencias de la IA a partir de la portada (server/ai.js). `final`
+      // guarda cómo se publicó el evento: la diferencia entre lo sugerido y lo
+      // publicado es lo que la IA aprende del organizador en cada sugerencia.
+      sql: `CREATE TABLE IF NOT EXISTS ai_suggestions (
+        id TEXT PRIMARY KEY,
+        host_id TEXT NOT NULL,
+        event_id TEXT,
+        image_url TEXT,
+        suggestion TEXT NOT NULL,
+        final TEXT,
+        model TEXT,
+        input_tokens INTEGER,
+        output_tokens INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+    },
+    { sql: `CREATE INDEX IF NOT EXISTS idx_ai_host ON ai_suggestions(host_id, created_at)` },
+    { sql: `CREATE INDEX IF NOT EXISTS idx_ai_event ON ai_suggestions(event_id)` },
     { sql: `CREATE INDEX IF NOT EXISTS idx_events_host ON events(host_id)` },
     { sql: `CREATE INDEX IF NOT EXISTS idx_events_slug ON events(slug)` },
     { sql: `CREATE INDEX IF NOT EXISTS idx_reg_event ON registrations(event_id)` },

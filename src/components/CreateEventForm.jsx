@@ -7,6 +7,9 @@ import { dominantColorFromFile, dominantColorFromUrl, eventTint } from "../lib/d
 import { EVENT_FONTS, DEFAULT_FONT_ID, getEventFont, loadAllEventFonts, loadEventFont, eventFontProps } from "../lib/fonts.js";
 import { resolveLimit, hoursFor, minutesFor, clampToLimit, MINUTE_VALUES } from "../lib/datetime.js";
 import { IconButton, IcoBack, EventTintLayer } from "./ui.jsx";
+import AiSuggestPanel from "./AiSuggestPanel.jsx";
+import { useAiSuggestion } from "../lib/useAiSuggestion.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 // ── Tokens ──────────────────────────────────────────────────────────────────
 // Superficies sólidas sin borde (sistema TapIn, ver src/lib/ds.jsx).
@@ -247,6 +250,11 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
 
   const up = (k, v) => setDraft(p => ({ ...p, [k]: v }));
 
+  // Sugerencias con IA a partir de la portada (solo con sesión: el servidor
+  // aprende del historial de cada organizador). Ver AiSuggestPanel.jsx.
+  const token = useAuth()?.token;
+  const ai = useAiSuggestion(token, setDraft);
+
   const startLabel = fmtDateTime(draft.startDate, draft.startTime);
   const endLabel   = draft.endDate
     ? (draft.endDate === draft.startDate
@@ -257,7 +265,10 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   const locLabel  = draft.location && draft.address && !draft.address.startsWith(draft.location) ? `${draft.location} · ${draft.address}` : (draft.address || draft.location || "");
   const capVal    = draft.capacityNum;
   const capLabel  = (capVal && Number(capVal) > 0) ? `${Number(capVal).toLocaleString("es-CO")} personas` : "Ilimitada";
-  const priceVal  = draft.priceType === "paid" && draft.price ? Number(draft.price) : 0;
+  // El servidor y el paso siguiente (Builder) leen `isPaid`; este formulario
+  // usaba solo `priceType`, y un precio puesto aquí se publicaba como gratis.
+  // Se mantienen los dos en sincronía.
+  const priceVal  = (draft.priceType === "paid" || draft.isPaid) && Number(draft.price) > 0 ? Number(draft.price) : 0;
   const priceLabel = priceVal > 0 ? `$${priceVal.toLocaleString("es-CO")} COP` : "Gratis";
   const visLabel  = draft.visibility === "private" ? "Privado" : "Público";
   const fuente    = getEventFont(draft.fontId || DEFAULT_FONT_ID);
@@ -425,6 +436,9 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
         imageZoom: 1,
         themeColor: p.themeColorManual ? p.themeColor : (color || null),
       }));
+      // Evento nuevo: la IA analiza la portada en cuanto está lista. Al editar
+      // no se lanza sola (el evento ya tiene sus datos); se ofrece el botón.
+      if (!isEditing) ai.run(url, draft);
     }
     catch (ex) { alert(ex.message); }
     finally { setImgBusy(false); e.target.value = ""; }
@@ -531,6 +545,11 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 </>
               : <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, color: SUB }}>
                   <I.Image /><span style={{ fontSize: 13 }}>Portada del evento</span>
+                  {ai.enabled && !isEditing && (
+                    <span style={{ fontSize: 12, color: "var(--tf-faint)", textAlign: "center", padding: "0 24px", lineHeight: 1.4 }}>
+                      Súbela y la IA te sugiere nombre, descripción, hora y precio
+                    </span>
+                  )}
                 </div>
             }
             <label style={{ position: "absolute", bottom: 12, right: 12, width: 42, height: 42, borderRadius: "50%", background: "rgba(255,255,255,0.9)", display: "flex", alignItems: "center", justifyContent: "center", cursor: imgBusy ? "wait" : "pointer", boxShadow: "0 2px 12px rgba(0,0,0,0.4)", color: "#17181b" }}>
@@ -539,7 +558,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               <input type="file" accept="image/*" hidden onChange={handleImage} ref={imgRef} />
             </label>
             {draft.headerImage && (
-              <button type="button" className="ef-hover-fill" onClick={() => { setAjustando(false); setColorPortada(null); setNatSize(null); setDraft(p => ({ ...p, headerImage: "", imagePos: { x: 50, y: 50 }, imageZoom: 1, ...(p.themeColorManual ? {} : { themeColor: null }) })); }} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.55)", border: "none", borderRadius: 22, padding: "5px 11px", color: "#fff", fontSize: 12, cursor: "pointer" }}>Quitar</button>
+              <button type="button" className="ef-hover-fill" onClick={() => { setAjustando(false); setColorPortada(null); setNatSize(null); ai.close(); setDraft(p => ({ ...p, headerImage: "", imagePos: { x: 50, y: 50 }, imageZoom: 1, ...(p.themeColorManual ? {} : { themeColor: null }) })); }} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.55)", border: "none", borderRadius: 22, padding: "5px 11px", color: "#fff", fontSize: 12, cursor: "pointer" }}>Quitar</button>
             )}
           </div>
 
@@ -556,6 +575,13 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
 
           </div>
           <div className="ce-col-form">
+          {/* Sugerencias con IA: arriba del todo, junto a la portada de la que salen. */}
+          <AiSuggestPanel
+            key={ai.id || "ai"}
+            ai={ai} draft={draft} setDraft={setDraft}
+            hasImage={Boolean(draft.headerImage)}
+            onRun={() => ai.run(draft.headerImage, draft)}
+          />
           {/* ── Nombre del evento ──
               La tipografía se elige AQUÍ, en el propio campo del nombre: es
               una decisión sobre el nombre, no un ajuste más del final. El
@@ -979,12 +1005,12 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               autoFocus
               type="number" inputMode="numeric" placeholder="Ej. 50000"
               value={draft.price || ""}
-              onChange={e => up("price", e.target.value)}
+              onChange={e => { const v = e.target.value; setDraft(p => ({ ...p, price: v, priceType: "paid", isPaid: Number(v) > 0 })); }}
               style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.12)", border: BORDER, borderRadius: 18, padding: "16px 18px", fontSize: 22, color: TEXT, outline: "none", caretColor: ACCENT, fontFamily: "inherit", marginBottom: 16 }}
             />
             <div style={{ display: "flex", gap: 10 }}>
               <button type="button" className="ef-hover-fill"
-                onClick={() => { up("priceType", "free"); up("price", ""); setShowPrice(false); }}
+                onClick={() => { setDraft(p => ({ ...p, priceType: "free", price: "", isPaid: false })); setShowPrice(false); }}
                 style={{ flex: 1, padding: "14px 0", background: "rgba(255,255,255,0.12)", border: BORDER, borderRadius: 18, color: SUB, fontSize: 14, cursor: "pointer", fontWeight: 600 }}>
                 Gratis
               </button>

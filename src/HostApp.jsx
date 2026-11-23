@@ -1530,7 +1530,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
               const active = !!draft.isPaid === opt.key;
               return (
                 <button key={String(opt.key)} type="button"
-                  onClick={() => opt.key ? setDraft(p => ({ ...p, isPaid: true })) : setDraft(p => ({ ...p, isPaid: false, price: null }))}
+                  onClick={() => opt.key ? setDraft(p => ({ ...p, isPaid: true, priceType: "paid" })) : setDraft(p => ({ ...p, isPaid: false, priceType: "free", price: null }))}
                   style={{ fontSize: 13, flex: 1, padding: "11px 8px", cursor: "pointer", fontWeight: 700, borderRadius: 14, background: active ? "rgba(52,211,153,0.22)" : "rgba(255,255,255,0.06)", border: `1px solid ${active ? "rgba(52,211,153,0.4)" : "rgba(255,255,255,0.1)"}`, color: active ? "#ffffff" : "rgba(229,238,255,0.5)" }}
                 >
                   {opt.label}

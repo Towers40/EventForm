@@ -105,4 +105,7 @@ export const api = {
   // Perfil público de un organizador: sus datos y todo lo que organiza.
   publicHost: (id) => request(`/api/public/hosts/${encodeURIComponent(id)}`),
   discoverCities: () => request("/api/public/cities"),
+  // Sugerencia de título, descripción, hora y precio a partir de la portada.
+  suggestEvent: (token, body) =>
+    request("/api/ai/suggest-event", { method: "POST", body: JSON.stringify(body) }, token),
 };

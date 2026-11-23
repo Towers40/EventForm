@@ -101,6 +101,26 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   datos en `users.profile` (solo si el correo es el de la cuenta). Se editan en
   Mi cuenta → "Datos para inscribirte".
 
+## ✨ Sugerencias con IA (portada → datos del evento)
+* Al subir la portada en Crear evento, `useAiSuggestion` llama a
+  `POST /api/ai/suggest-event` y `AiSuggestPanel.jsx` muestra tipo de evento,
+  categoría, título (+2 alternativas), descripción con puntos fuertes, fecha/hora
+  y precio. Nada se aplica solo: "Usar" por campo o "Aplicar todo" (con Deshacer).
+  Al editar no se lanza sola; se ofrece el botón "Sugerir con IA".
+* `server/ai.js`: Claude (`claude-opus-5-5`, visión + salida estructurada con
+  esquema JSON, esfuerzo `low`, `fallbacks: "default"`). Requiere
+  `ANTHROPIC_API_KEY` en Vercel; sin ella responde 503 y el panel lo dice.
+  Solo descarga imágenes de `res.cloudinary.com` (o data URL), nunca otra URL.
+* **Aprendizaje = contexto, no reentrenamiento:** en cada petición se le dan
+  los últimos eventos del organizador (con inscritos), sus correcciones a
+  sugerencias anteriores (tabla `ai_suggestions`: `suggestion` vs `final`) y
+  agregados por categoría de la plataforma (nunca datos de otros organizadores).
+  `final` se escribe al publicar (POST, con `aiSuggestionId` del borrador) y se
+  actualiza en cada edición (PUT, por `event_id`). `aiSuggestionId` no se
+  guarda en el payload del evento.
+* Precio: `isPaid` es la fuente de verdad (servidor, Builder); el formulario
+  mantiene `priceType` en sincronía. No volver a usar solo `priceType`.
+
 ## 🔐 Seguridad (no romper)
 * Códigos de verificación/recuperación de **6 cifras** con límite de intentos en
   base (`code_fails`/`login_fails`, ventana 30 min). En producción (`VERCEL`)

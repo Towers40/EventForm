@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0",
     "@libsql/client": "^0.17.3",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",

@@ -831,3 +831,15 @@ h1, h2, h3, .ef-title {
 .ef-menu-in { animation: ef-menu-in 0.18s ease-out; transform-origin: top center; }
 @keyframes ef-menu-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ef-menu-in { animation: none; } }
+
+/* Panel de sugerencias con IA (AiSuggestPanel.jsx): mientras analiza la portada. */
+.ai-shimmer {
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.16) 50%, rgba(255,255,255,0.06) 100%);
+  background-size: 200% 100%;
+  animation: ai-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes ai-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.ai-spark { animation: ai-spark 1.6s ease-in-out infinite; }
+@keyframes ai-spark { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .ai-shimmer, .ai-spark { animation: none; } }

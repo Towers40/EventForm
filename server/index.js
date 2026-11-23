@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import Anthropic from "@anthropic-ai/sdk";
 import cors from "cors";
 import { customAlphabet } from "nanoid";
 import { db, dbReady, initDb, parseEvent, slugify } from "./db.js";
@@ -7,6 +8,10 @@ import { uploadToCloudinary, isDataUrl, cloudinaryEnabled } from "./cloudinary.j
 import { migrateBase64Avatars } from "./avatarMigration.js";
 import { migrateBase64EventImages } from "./eventImageMigration.js";
 import { extractProfile, sanitizeProfile } from "../shared/profileFields.js";
+import {
+  aiEnabled, AI_DAILY_LIMIT, AiError, imageSourceFrom, buildLearningContext, suggestEvent,
+  countRecentSuggestions, saveSuggestion, recordOutcome,
+} from "./ai.js";
 
 /**
  * Caché de CDN.
@@ -584,6 +589,7 @@ app.delete("/api/auth/me", requireDb, authMiddleware, async (req, res) => {
     await db.batch([
       { sql: "DELETE FROM registrations WHERE event_id IN (SELECT id FROM events WHERE host_id = ?)", args: [userId] },
       { sql: "DELETE FROM events WHERE host_id = ?", args: [userId] },
+      { sql: "DELETE FROM ai_suggestions WHERE host_id = ?", args: [userId] },
       { sql: "DELETE FROM users WHERE id = ?", args: [userId] },
     ], "write");
     res.json({ ok: true });
@@ -1131,6 +1137,9 @@ app.post("/api/events", requireDb, authMiddleware, requireRole("host", "super_ad
     // Las inscripciones viven en su tabla; copiarlas al payload solo lo engorda.
     const data = { ...payload, id, slug };
     delete data.registrations;
+    // El id de la sugerencia de IA solo sirve para enlazarla con el evento
+    // (abajo, recordOutcome); no forma parte del evento.
+    delete data.aiSuggestionId;
     
     // Ejecutar INSERT
     await db.execute({
@@ -1146,6 +1155,8 @@ app.post("/api/events", requireDb, authMiddleware, requireRole("host", "super_ad
     
     const ev = await attachRegs(parseEvent(rows[0]));
     ev.publicUrl = `${APP_URL}/e/${ev.slug}`;
+    // Lo publicado frente a lo sugerido: de aquí aprende la IA (server/ai.js).
+    await recordOutcome(db, { suggestionId: payload.aiSuggestionId, hostId, eventId: id, event: ev });
     res.status(201).json({ event: ev });
   } catch (e) { 
     console.error("[POST /api/events] Error:", e.message);
@@ -1187,6 +1198,7 @@ app.put("/api/events/:id", requireDb, authMiddleware, async (req, res) => {
     // crecer el payload que se lee en cada visita. Viven solo en su tabla.
     const data = { ...JSON.parse(row.payload), ...payload, id: row.id, slug };
     delete data.registrations;
+    delete data.aiSuggestionId;
     
     await db.execute({
       sql: `UPDATE events SET slug = ?, payload = ?, manual_sold_out = ?, visibility = ?, category = ?, is_paid = ?, price = ?, updated_at = ? WHERE id = ?`,
@@ -1196,6 +1208,8 @@ app.put("/api/events/:id", requireDb, authMiddleware, async (req, res) => {
     const { rows } = await db.execute({ sql: "SELECT * FROM events WHERE id = ?", args: [row.id] });
     const ev = await attachRegs(parseEvent(rows[0]));
     ev.publicUrl = `${APP_URL}/e/${ev.slug}`;
+    // Un precio o una hora cambiados después de publicar también enseñan.
+    await recordOutcome(db, { suggestionId: payload.aiSuggestionId, hostId: row.host_id, eventId: row.id, event: ev });
     res.json({ event: ev });
   } catch (e) { 
     console.error("[PUT /api/events/:id] Error:", e.message);
@@ -1348,6 +1362,64 @@ app.patch("/api/events/:id/registrations/:ticketId/approval", requireDb, authMid
     }
     res.json({ ok: true, ticketId, approved: Boolean(approved) });
   } catch (e) { serverError(res, e); }
+});
+
+// ─── IA: sugerencias a partir de la portada (server/ai.js) ─────────────────
+app.post("/api/ai/suggest-event", requireDb, authMiddleware, requireRole("host", "super_admin"), async (req, res) => {
+  if (!aiEnabled) {
+    return res.status(503).json({
+      error: "ai_not_configured",
+      message: "Las sugerencias con IA aún no están activadas en este servidor.",
+    });
+  }
+  try {
+    const hostId = req.user.sub;
+    const { image, draft } = req.body || {};
+    const esDueno = req.user.role === "super_admin" || isOwnerEmail(req.user.email);
+    // Si la tabla aún no existe (primer arranque a medias), no se bloquea.
+    const usadas = await countRecentSuggestions(db, hostId).catch(() => 0);
+    if (!esDueno && usadas >= AI_DAILY_LIMIT) {
+      return res.status(429).json({ error: "ai_daily_limit", message: "Llegaste al límite de sugerencias de hoy. Vuelve a intentarlo mañana." });
+    }
+
+    const [source, context] = await Promise.all([
+      imageSourceFrom(image),
+      buildLearningContext(db, hostId),
+    ]);
+    if (!source) {
+      return res.status(400).json({ error: "bad_image", message: "No pudimos leer la portada. Súbela de nuevo (JPG, PNG o WebP)." });
+    }
+
+    const d = draft && typeof draft === "object" ? draft : {};
+    const result = await suggestEvent({
+      image: source,
+      context,
+      draft: {
+        title: String(d.title || ""), eventDescription: String(d.eventDescription || ""),
+        location: String(d.location || ""), city: String(d.city || ""), isVirtual: Boolean(d.isVirtual),
+      },
+    });
+    let id = null;
+    try {
+      id = await saveSuggestion(db, { hostId, image, ...result });
+    } catch (e) { console.error("[ia] no se pudo guardar la sugerencia:", e.message); }
+
+    res.json({ id, suggestion: result.suggestion, learnedFrom: context.counts });
+  } catch (e) {
+    if (e instanceof AiError) return res.status(e.status).json({ error: e.code, message: e.message });
+    if (e instanceof Anthropic.RateLimitError) {
+      return res.status(429).json({ error: "ai_busy", message: "La IA está ocupada en este momento. Inténtalo en un minuto." });
+    }
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+      console.error("[ia] credencial rechazada:", e.message);
+      return res.status(503).json({ error: "ai_not_configured", message: "Las sugerencias con IA no están disponibles ahora." });
+    }
+    if (e instanceof Anthropic.APIError) {
+      console.error("[ia] error de la API:", e.status, e.message);
+      return res.status(502).json({ error: "ai_error", message: "No pudimos generar la sugerencia. Inténtalo de nuevo." });
+    }
+    serverError(res, e, "ia");
+  }
 });
 
 app.get("/api/admin/overview", requireDb, authMiddleware, requireRole("super_admin"), async (req, res) => {
@@ -1691,7 +1763,7 @@ app.get("/api/health", (_, res) => {
   if (!dbReady) return res.status(503).json({ ok: false, needsConfig: true, error: "Agrega TURSO_URL en Vercel → Settings → Environment Variables" });
   // Diagnóstico: sin Cloudinary las portadas se guardan en base64 dentro del
   // payload y hacen lentas todas las listas. No expone ningún secreto.
-  res.json({ ok: true, cloudinary: cloudinaryEnabled, email: emailEnabled, payments: paymentsEnabled });
+  res.json({ ok: true, cloudinary: cloudinaryEnabled, email: emailEnabled, payments: paymentsEnabled, ai: aiEnabled });
 });
 
 // Inicializar DB y arrancar
