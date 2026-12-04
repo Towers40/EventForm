@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { api } from "../lib/api.js";
-import { BRAND_NAME, CONTACT_EMAIL, TapInMark } from "../lib/brand.jsx";
+import { CONTACT_EMAIL, ScanInLogo } from "../lib/brand.jsx";
 import { DISCOVER_CATEGORIES } from "../lib/categories.js";
 import { CAT_ICONS, CategoryIcon, CalendarIcon } from "../lib/categoryIcons.jsx";
 import EventCard from "../components/EventCard.jsx";
+import { IcoAlert, IcoSearch } from "../components/ui.jsx";
 import CategoryCarousel from "../components/CategoryCarousel.jsx";
 
 const chipStyle = (activo) => ({
@@ -129,9 +130,8 @@ export default function DiscoverPage({ embedded = false }) {
           }}>
             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10" /><path d="M9 20v-6h6v6" /></svg>
           </a>
-          <a href="/" className="ef-hover-fill" style={{ justifySelf: "center", display: "flex", alignItems: "center", gap: 8, textDecoration: "none", padding: "6px 12px", borderRadius: 14 }}>
-            <TapInMark size={20} color="#34d399" />
-            <span style={{ fontWeight: 800, fontSize: 16, color: "#ffffff" }}>{BRAND_NAME}</span>
+          <a href="/" className="ef-hover-fill" aria-label="Inicio" style={{ justifySelf: "center", display: "flex", alignItems: "center", textDecoration: "none", padding: "4px 8px", borderRadius: 14 }}>
+            <ScanInLogo height={40} />
           </a>
           {/* Empieza gratis: solo texto, sin óvalo, sin flecha, sin relleno */}
           <a href="/app" style={{
@@ -155,7 +155,7 @@ export default function DiscoverPage({ embedded = false }) {
 
         {/* Search */}
         <div style={{ position: "relative", maxWidth: 520, margin: "0 auto" }}>
-          <span style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", fontSize: 18, pointerEvents: "none", lineHeight: 1 }}>🔍</span>
+          <span style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", lineHeight: 0, color: "rgba(229,238,255,0.56)" }}><IcoSearch size={19} stroke={2.2} /></span>
           <input
             type="text"
             placeholder="Busca un evento, ciudad o categoría…"
@@ -234,9 +234,7 @@ export default function DiscoverPage({ embedded = false }) {
             <h2 style={{ fontSize: 18, fontWeight: 500, color: "#ffffff", margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
               {activeCat ? (
                 <>
-                  {CAT_ICONS[activeCat.slug]
-                    ? <CategoryIcon slug={activeCat.slug} size={26} round />
-                    : <span>{activeCat.emoji}</span>}
+                  {CAT_ICONS[activeCat.slug] && <CategoryIcon slug={activeCat.slug} size={26} round />}
                   {activeCat.label}
                 </>
               ) : "Próximos eventos"}
@@ -265,12 +263,12 @@ export default function DiscoverPage({ embedded = false }) {
 
           {loading ? (
             <div style={{ textAlign: "center", padding: "60px 0", color: "#8fa3b1" }}>
-              <div style={{ lineHeight: 1, marginBottom: 14, animation: "ef-logo-pulse 1.3s ease-in-out infinite", display: "inline-block" }}><TapInMark size={44} color="#34d399" /></div>
+              <div style={{ lineHeight: 1, marginBottom: 14, animation: "ef-logo-pulse 1.3s ease-in-out infinite", display: "inline-block" }}><ScanInLogo height={56} /></div>
               <p style={{ fontSize: 15, margin: 0 }}>Cargando eventos…</p>
             </div>
           ) : error ? (
             <div style={{ textAlign: "center", padding: "60px 0" }}>
-              <div style={{ fontSize: 40, marginBottom: 14 }}>⚠️</div>
+              <div style={{ marginBottom: 14, color: "#fbbf24", display: "flex", justifyContent: "center" }}><IcoAlert size={40} stroke={1.6} /></div>
               <p style={{ color: "#8fa3b1", fontSize: 15, marginBottom: 16 }}>{error}</p>
               <button
                 className="ef-hover-fill"
@@ -327,14 +325,10 @@ export default function DiscoverPage({ embedded = false }) {
 
         {/* ── Comunícate con nosotros ── */}
         <section style={{ marginTop: 72, paddingTop: 40, borderTop: "1px solid rgba(255,255,255,0.08)", textAlign: "center" }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-            <TapInMark size={22} color="#34d399" />
-            <span style={{ fontWeight: 800, fontSize: 17, color: "#ffffff" }}>{BRAND_NAME}</span>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
+            <ScanInLogo height={56} />
           </div>
-          <h3 style={{ fontSize: 18, fontWeight: 500, color: "#ffffff", margin: "0 0 8px" }}>Comunícate con nosotros</h3>
-          <p style={{ fontSize: 14, color: "#8fa3b1", margin: "0 0 16px", lineHeight: 1.5 }}>
-            ¿Dudas, sugerencias o soporte? Escríbenos y te respondemos.
-          </p>
+          <h3 style={{ fontSize: 18, fontWeight: 500, color: "#ffffff", margin: "0 0 16px" }}>Comunícate con nosotros</h3>
           <a
             href={`mailto:${CONTACT_EMAIL}`}
             className="ef-hover-fill"

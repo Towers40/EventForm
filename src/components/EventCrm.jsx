@@ -1,11 +1,20 @@
 import { useState } from "react";
-import { IconButton, IcoBack } from "./ui.jsx";
+import { IconButton, IcoBack, MenuFila, Chevron, Glyph, IcoHourglass, IcoCheck, SHARE_PATHS } from "./ui.jsx";
 import { buildParticipant, groupRegistrations } from "../lib/tickets.js";
 import { capacityLabel, isSoldOut } from "../lib/capacity.js";
+import { getLocale } from "../lib/i18n.js";
 
 const SUB  = "rgba(229,238,255,0.5)";
 const TEXT = "#ffffff";
 const BORDER = "1px solid rgba(255,255,255,0.09)";
+
+const ico = (d) => (
+  <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+);
+const ICO_EXPORT = ico(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>);
+const ICO_LOCK   = ico(<><rect x="4" y="11" width="16" height="10" rx="2.5" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>);
+const ICO_UNLOCK = ico(<><rect x="4" y="11" width="16" height="10" rx="2.5" /><path d="M8 11V7a4 4 0 0 1 7.8-1.2" /></>);
+const ICO_MENU   = ico(<><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></>);
 
 function exportCsv(event, registrations) {
   const fields = event.fields || [];
@@ -50,6 +59,8 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
   const pending = regs.filter((r) => r.approved === false).length;
 
   const [filtro, setFiltro] = useState(initialFilter);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const cerrada = isSoldOut(event);
   // Una fila por persona, no por entrada: quien reservó 3 aparecía 3 veces.
   const grupos = groupRegistrations(event, regs);
   const visibles = filtro === "pendientes" ? grupos.filter((g) => g.pendientes > 0) : grupos;
@@ -65,42 +76,47 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
 
       <div className="panel-card" style={{ marginBottom: 24 }}>
         <div className="panel-card-header">
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 500, color: TEXT }}>CRM — {event.title}</h2>
+          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 500, color: TEXT }}>CRM — <span translate="no">{event.title}</span></h2>
           <p style={{ margin: "8px 0 0", fontSize: 14, color: SUB }}>
             {capacityLabel(event)} · {checked} ingresaron ·{" "}
-            {isSoldOut(event) ? "🔴 Venta cerrada" : "🟢 Venta abierta"}
+            <span style={{ color: cerrada ? "#f87171" : "#34d399", fontWeight: 600 }}>
+              {cerrada ? "Venta cerrada" : "Venta abierta"}
+            </span>
           </p>
           {needsApproval && (
             <p style={{ margin: "8px 0 0", fontSize: 13.5, fontWeight: 700, color: pending ? "#fbbf24" : "#a7f3d0" }}>
               {pending
-                ? `⏳ ${pending} solicitud${pending === 1 ? "" : "es"} por aprobar — su QR no funciona hasta que la apruebes`
-                : "✓ Sin solicitudes pendientes"}
+                ? <><Glyph icon={IcoHourglass} />{`${pending} solicitud${pending === 1 ? "" : "es"} por aprobar — su QR no funciona hasta que la apruebes`}</>
+                : <><Glyph icon={IcoCheck} />Sin solicitudes pendientes</>}
             </p>
           )}
         </div>
-        <div style={{ padding: 20, display: "flex", flexWrap: "wrap", gap: 10 }}>
-          <button type="button" className="soft-btn soft-btn-primary" onClick={onShare}>
-            Compartir enlace
+        {/* Acciones del evento: un solo menú desplegable que se abre aquí
+            mismo (empuja la tabla), en vez de tres botones sueltos. */}
+        <div style={{ padding: 16 }}>
+          <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} className="ef-hover-fill"
+            style={{ width: "100%", minHeight: 56, display: "flex", alignItems: "center", gap: 12, textAlign: "left", padding: "8px 16px 8px 8px", border: "none", borderRadius: 16, background: "var(--tf-field)", color: "#fff", cursor: "pointer" }}>
+            <span style={{ width: 40, height: 40, borderRadius: 12, background: "var(--tf-surface-2)", display: "grid", placeItems: "center", flexShrink: 0 }}>{ICO_MENU}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 500 }}>Opciones</span>
+              <span style={{ display: "block", fontSize: 13, color: "var(--tf-muted)", marginTop: 1 }}>Compartir, exportar y venta</span>
+            </span>
+            <Chevron open={menuOpen} />
           </button>
-          <button
-            type="button"
-            className="soft-btn soft-btn-secondary"
-            onClick={() => exportCsv(event, regs)}
-          >
-            Exportar CSV (Excel)
-          </button>
-          <button
-            type="button"
-            className="soft-btn"
-            onClick={() => onToggleSoldOut(!event.manualSoldOut)}
-            style={{
-              background: event.manualSoldOut ? "rgba(52,211,153,0.15)" : "rgba(220,38,38,0.12)",
-              color: event.manualSoldOut ? "#a7f3d0" : "#fca5a5",
-              border: event.manualSoldOut ? "1px solid rgba(52,211,153,0.3)" : "1px solid rgba(220,38,38,0.3)",
-            }}
-          >
-            {event.manualSoldOut ? "Reabrir venta de entradas" : "Cerrar venta (sold out manual)"}
-          </button>
+          {menuOpen && (
+            <div role="menu" aria-label="Opciones del evento" className="ef-menu-in" style={{ marginTop: 6, padding: 6, borderRadius: 16, background: "var(--tf-field)" }}>
+              <MenuFila role="menuitem" icon={ico(SHARE_PATHS)} label="Compartir enlace" desc="Envía la página de inscripción"
+                onClick={() => { setMenuOpen(false); onShare?.(); }} />
+              <MenuFila role="menuitem" icon={ICO_EXPORT} label="Exportar CSV (Excel)" desc={regs.length === 1 ? "1 inscripción" : `${regs.length} inscripciones`}
+                onClick={() => { setMenuOpen(false); exportCsv(event, regs); }} />
+              <MenuFila role="menuitem"
+                icon={event.manualSoldOut ? ICO_UNLOCK : ICO_LOCK}
+                tone={event.manualSoldOut ? undefined : "danger"}
+                label={event.manualSoldOut ? "Reabrir venta de entradas" : "Cerrar venta"}
+                desc={event.manualSoldOut ? "Vuelve a aceptar inscripciones" : "Marca el evento como agotado"}
+                onClick={() => { setMenuOpen(false); onToggleSoldOut(!event.manualSoldOut); }} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -149,7 +165,7 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
                   return (
                     <tr key={g.key} style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                       <td style={{ padding: 12, color: TEXT }}>
-                        <div style={{ fontWeight: 700 }}>{g.name}</div>
+                        <div translate="no" style={{ fontWeight: 700 }}>{g.name}</div>
                         {g.email && <div style={{ fontSize: 11.5, color: SUB, marginTop: 2 }}>{g.email}</div>}
                       </td>
                       <td style={{ padding: 12, whiteSpace: "nowrap" }}>
@@ -162,7 +178,7 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
                           </div>
                         )}
                       </td>
-                      <td style={{ padding: 12, color: SUB, whiteSpace: "nowrap" }}>{new Date(g.ts).toLocaleString("es-CO")}</td>
+                      <td style={{ padding: 12, color: SUB, whiteSpace: "nowrap" }}>{new Date(g.ts).toLocaleString(getLocale())}</td>
                       <td style={{ padding: 12, whiteSpace: "nowrap" }}>
                         <span style={{
                           background: g.usadas ? "rgba(52,211,153,0.2)" : "rgba(52,211,153,0.15)",

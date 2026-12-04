@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import DeepLinks from "./lib/useDeepLinks.js";
 import { apiEnabled } from "./lib/api.js";
 import BuildBanner from "./components/BuildBanner.jsx";
+import { useLang } from "./lib/i18n.js";
 
 // Carga diferida por ruta (code-splitting): el visitante de un evento público
 // no descarga el código completo del panel del anfitrión (HostApp), y viceversa.
@@ -37,6 +38,9 @@ function AppGate() {
 }
 
 export default function AppRouter() {
+  // Al cambiar de idioma se vuelve a pintar todo (fechas y números salen del
+  // locale actual); el texto lo traduce src/lib/i18n.js sobre el DOM.
+  useLang();
   return (
     <AuthProvider>
       <BrowserRouter>

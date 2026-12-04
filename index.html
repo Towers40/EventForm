@@ -5,40 +5,43 @@
     <!-- Safari no muestra de forma fiable un favicon SVG: hace falta .ico y PNG.
          El orden importa poco (cada navegador elige), pero el .ico va primero
          porque es el que buscan los que no leen estas etiquetas. -->
-    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/icon-16.png" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- ?v=scanin: los navegadores y WhatsApp guardan el icono y la vista
+         previa por URL durante días; al cambiar la marca hay que cambiar la URL. -->
+    <link rel="icon" href="/favicon.ico?v=scanin" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png?v=scanin" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/icon-16.png?v=scanin" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=scanin" />
     <!-- Pestañas ancladas de Safari: silueta monocroma que él tiñe. -->
-    <link rel="mask-icon" href="/mask-icon.svg" color="#5ee07f" />
+    <link rel="mask-icon" href="/mask-icon.svg?v=scanin" color="#bbf7d0" />
     <!-- iOS NO admite SVG en apple-touch-icon: sin este PNG, al añadir la app
          a la pantalla de inicio sale una miniatura de la web en vez del logo. -->
-    <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png?v=scanin" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=scanin" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="TapIn" />
-    <title>TapIn — Eventos y entradas con QR</title>
+    <meta name="apple-mobile-web-app-title" content="Scan In" />
+    <title>Scan In — Eventos y entradas con QR</title>
     <meta name="description" content="Crea eventos, gestiona inscritos y controla el acceso con códigos QR. Descubre qué está pasando en tu ciudad." />
 
     <!-- Previsualización al compartir el enlace (WhatsApp, Instagram, X…).
          No existía ninguna, por eso el enlace salía sin imagen ni descripción.
          Las redes NO leen SVG: la imagen tiene que ser PNG y con URL absoluta. -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="TapIn" />
-    <meta property="og:title" content="TapIn — Eventos y entradas con QR" />
+    <meta property="og:site_name" content="Scan In" />
+    <meta property="og:title" content="Scan In — Eventos y entradas con QR" />
     <meta property="og:description" content="Crea eventos, gestiona inscritos y controla el acceso con códigos QR." />
-    <meta property="og:image" content="https://event-form-navy.vercel.app/og-image.png" />
+    <meta property="og:image" content="https://event-form-navy.vercel.app/og-image.png?v=scanin" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Scan In" />
     <meta property="og:locale" content="es_CO" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="TapIn — Eventos y entradas con QR" />
+    <meta name="twitter:title" content="Scan In — Eventos y entradas con QR" />
     <meta name="twitter:description" content="Crea eventos, gestiona inscritos y controla el acceso con códigos QR." />
-    <meta name="twitter:image" content="https://event-form-navy.vercel.app/og-image.png" />
+    <meta name="twitter:image" content="https://event-form-navy.vercel.app/og-image.png?v=scanin" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Onest (variable 300–800): una sola descarga para todos los pesos. -->

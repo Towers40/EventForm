@@ -2,15 +2,16 @@
 // Sin dependencias: el PDF es una sola página con la entrada dibujada en un
 // canvas e incrustada como JPEG (lo que el formato PDF admite tal cual).
 import { qrUrlFor } from "../components/PendingQr.jsx";
+import { mes, dia, t } from "./i18n.js";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
 export function fechaLarga(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
-  if (!m) return "Fecha por confirmar";
+  if (!m) return t("Fecha por confirmar");
   const d = new Date(+m[1], +m[2] - 1, +m[3]);
-  return `${DIAS[d.getDay()]} ${+m[3]} ${MESES[+m[2] - 1]} ${m[1]}`;
+  return `${dia(d.getDay(), "short", DIAS)} ${+m[3]} ${mes(+m[2] - 1, "short", MESES)} ${m[1]}`;
 }
 export function hora12(t) {
   const m = /^(\d{1,2}):(\d{2})/.exec(t || "");
@@ -44,7 +45,7 @@ export function addToCalendar(ev, ticketId, urlEvento) {
   const r = rango(ev);
   if (!r) return false;
   const lugar = lugarDe(ev);
-  const detalle = `Tu entrada: ${ticketId}\n${urlEvento}`;
+  const detalle = `${t("Tu entrada:")} ${ticketId}\n${urlEvento}`;
   // Android: Google Calendar abre el evento listo para guardar.
   if (/android/i.test(navigator.userAgent)) {
     const q = new URLSearchParams({ action: "TEMPLATE", text: ev.title || "Evento", dates: `${r.inicio}/${r.fin}`, details: detalle, location: lugar });
@@ -53,7 +54,7 @@ export function addToCalendar(ev, ticketId, urlEvento) {
   }
   // iPhone, Mac y demás: archivo .ics, que el sistema abre en su calendario.
   const ics = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TapIn//Entradas//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Scan In//Entradas//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "BEGIN:VEVENT", `UID:${ticketId}@tapin`, `DTSTAMP:${utc(new Date().toISOString().slice(0, 10), "00:00", -5) }`,
     `DTSTART:${r.inicio}`, `DTEND:${r.fin}`, `SUMMARY:${esc(ev.title || "Evento")}`,
     lugar ? `LOCATION:${esc(lugar)}` : null, `DESCRIPTION:${esc(detalle)}`, `URL:${urlEvento}`,
@@ -101,9 +102,10 @@ export async function downloadTicketPdf(ev, ticketId, { indice = 1, total = 1 } 
   const x = c.getContext("2d");
   x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
 
-  const [portada, qr] = await Promise.all([
+  const [portada, qr, logo] = await Promise.all([
     String(ev.headerImage || "").startsWith("http") ? cargar(ev.headerImage) : null,
     cargar(qrUrlFor(ticketId, 700)),
+    cargar("/brand/scanin-logo.png"),
   ]);
   if (!qr) throw new Error("No se pudo generar el QR. Revisa tu conexión e inténtalo de nuevo.");
 
@@ -139,9 +141,15 @@ export async function downloadTicketPdf(ev, ticketId, { indice = 1, total = 1 } 
   x.fillStyle = "#0b0b0d"; x.font = `600 34px ui-monospace, Menlo, monospace`;
   x.fillText(ticketId, W / 2, qy + Q + 56);
   x.fillStyle = "#5b606b"; x.font = `400 30px ${F}`;
-  x.fillText(total > 1 ? `Entrada ${indice} de ${total} · Presenta este QR en la entrada` : "Presenta este QR en la entrada. Permite un solo ingreso.", W / 2, qy + Q + 108);
-  x.fillStyle = "#9aa0aa"; x.font = `600 28px ${F}`;
-  x.fillText("TapIn", W / 2, H - 60);
+  x.fillText(t(total > 1 ? `Entrada ${indice} de ${total} · Presenta este QR en la entrada` : "Presenta este QR en la entrada. Permite un solo ingreso."), W / 2, qy + Q + 108);
+  // Marca al pie: el logo (ya lleva el nombre); si no carga, el nombre.
+  if (logo) {
+    const lh = 84, lw = lh * logo.width / logo.height;
+    x.drawImage(logo, (W - lw) / 2, H - 40 - lh, lw, lh);
+  } else {
+    x.fillStyle = "#9aa0aa"; x.font = `600 28px ${F}`;
+    x.fillText("Scan In", W / 2, H - 60);
+  }
 
   const jpeg = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.92));
   const img = new Uint8Array(await jpeg.arrayBuffer());

@@ -15,6 +15,7 @@ import { eventTint, dominantColorFromUrl } from "../lib/dominantColor.js";
 import { loadEventFont, eventFontProps, getEventFont } from "../lib/fonts.js";
 import { COVER_PAD } from "../lib/ui-tokens.js";
 import { useShare } from "../lib/useShare.js";
+import { getLang, mes, fechaLarga, fmtDate, t } from "../lib/i18n.js";
 import "../styles/typeform.css";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -50,7 +51,7 @@ function DateChip({ dateStr, tinte }) {
       display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
     }}>
       <span style={{ fontSize: 10, fontWeight: 700, color: tinte ? tinte.accent : "#34d399", letterSpacing: "0.06em", lineHeight: 1 }}>
-        {MONTHS_ES[p.m - 1].toUpperCase()}
+        {mes(p.m - 1, "short", MONTHS_ES).toUpperCase()}
       </span>
       <span style={{ fontSize: 22, fontWeight: 800, color: "#ffffff", lineHeight: 1.1 }}>{p.d}</span>
     </div>
@@ -394,8 +395,9 @@ export default function PublicEventPage() {
   // Build date description string
   let dateDesc = null;
   if (startP) {
-    const day     = DAYS_ES[startP.dt.getDay()];
-    const dateStr = `${day}, ${startP.d} de ${MONTHS_FULL[startP.m - 1]}`;
+    const dateStr = getLang() === "es"
+      ? `${DAYS_ES[startP.dt.getDay()]}, ${startP.d} de ${MONTHS_FULL[startP.m - 1]}`
+      : fechaLarga(startP.dt);
     const t1      = fmtTime(event.startTime);
     const t2      = fmtTime(event.endTime);
     const timeStr = t1 && t2 ? `${t1} – ${t2}` : t1 || "";
@@ -417,7 +419,7 @@ export default function PublicEventPage() {
         </span>
         <span style={{ pointerEvents: "auto" }}>
           <IconButton title="Compartir evento"
-            onClick={() => compartir({ url: `/e/${slug}`, title: event.title, text: `${event.title} — en TapIn` })}>
+            onClick={() => compartir({ url: `/e/${slug}`, title: event.title, text: t(`${event.title} — en Scan In`) })}>
             <IcoShare />
           </IconButton>
         </span>
@@ -442,7 +444,7 @@ export default function PublicEventPage() {
           {/* Nombre del evento: la pieza con la letra elegida. El cuerpo y el
               peso se ajustan a ella —una display necesita menos cuerpo que una
               de texto para ocupar lo mismo—. */}
-          <h1 {...eventFontProps(event.fontId, {
+          <h1 translate="no" {...eventFontProps(event.fontId, {
             extraStyle: {
               // --pe-k agranda el título en ordenador (desktop.css).
               fontSize: `calc(var(--pe-k, 1) * ${32 * fuente.headingScale}px)`, fontWeight: fuente.headingWeight,
@@ -499,7 +501,7 @@ export default function PublicEventPage() {
                 <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: TEXT }}>{dateDesc.dateStr}</p>
                 {dateDesc.timeStr && <p style={{ margin: 0, fontSize: 13, color: SUB }}>{dateDesc.timeStr}</p>}
                 {endP && endP.d !== startP.d && (
-                  <p style={{ margin: 0, fontSize: 12, color: SUB }}>hasta {endP.d} de {MONTHS_FULL[endP.m - 1]}</p>
+                  <p style={{ margin: 0, fontSize: 12, color: SUB }}>{getLang() === "es" ? `hasta ${endP.d} de ${MONTHS_FULL[endP.m - 1]}` : `${t("hasta")} ${fmtDate(endP.dt, { day: "numeric", month: "long" })}`}</p>
                 )}
               </div>
             </div>
@@ -564,7 +566,7 @@ export default function PublicEventPage() {
           {event.eventDescription && (
             <div {...eventFontProps(event.fontId, { extraStyle: { marginBottom: 28 } })}>
               <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600, color: SUB, textTransform: "uppercase", letterSpacing: "0.08em" }}>Acerca del evento</p>
-              <p style={{ margin: 0, color: "rgba(229,238,255,0.8)", fontSize: 15, lineHeight: 1.75, whiteSpace: "pre-wrap" }}>
+              <p translate="no" style={{ margin: 0, color: "rgba(229,238,255,0.8)", fontSize: 15, lineHeight: 1.75, whiteSpace: "pre-wrap" }}>
                 {event.eventDescription}
               </p>
             </div>

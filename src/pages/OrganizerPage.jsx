@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../lib/api.js";
-import { BRAND_NAME, TapInMark } from "../lib/brand.jsx";
+import { BRAND_NAME, ScanInLogo } from "../lib/brand.jsx";
 import EventCard from "../components/EventCard.jsx";
-import { IconButton, IcoBack } from "../components/ui.jsx";
+import { IconButton, IcoBack, IcoAlert } from "../components/ui.jsx";
 import "../styles/typeform.css";
 
 // Perfil público de quien organiza: persona, empresa o fundación. Se llega
@@ -77,9 +77,8 @@ export default function OrganizerPage() {
         <span style={{ justifySelf: "start" }}>
           <IconButton title="Volver" tone="soft" onClick={volver}><IcoBack /></IconButton>
         </span>
-        <a href="/discover" className="ef-hover-fill" style={{ justifySelf: "center", display: "flex", alignItems: "center", gap: 8, textDecoration: "none", padding: "6px 12px", borderRadius: 14 }}>
-          <TapInMark size={20} color="#34d399" />
-          <span style={{ fontWeight: 800, fontSize: 16, color: "#ffffff" }}>{BRAND_NAME}</span>
+        <a href="/discover" className="ef-hover-fill" aria-label="Descubrir" style={{ justifySelf: "center", display: "flex", alignItems: "center", textDecoration: "none", padding: "4px 8px", borderRadius: 14 }}>
+          <ScanInLogo height={40} />
         </a>
         <span />
       </nav>
@@ -88,13 +87,13 @@ export default function OrganizerPage() {
         {cargando ? (
           <div style={{ textAlign: "center", padding: "80px 0", color: "#8fa3b1" }}>
             <div style={{ lineHeight: 1, marginBottom: 14, animation: "ef-logo-pulse 1.3s ease-in-out infinite", display: "inline-block" }}>
-              <TapInMark size={44} color="#34d399" />
+              <ScanInLogo height={56} />
             </div>
             <p style={{ fontSize: 15, margin: 0 }}>Cargando perfil…</p>
           </div>
         ) : error ? (
           <div style={{ textAlign: "center", padding: "80px 0" }}>
-            <div style={{ fontSize: 40, marginBottom: 14 }}>⚠️</div>
+            <div style={{ marginBottom: 14, color: "#fbbf24", display: "flex", justifyContent: "center" }}><IcoAlert size={40} stroke={1.6} /></div>
             <p style={{ color: "#8fa3b1", fontSize: 15, marginBottom: 18 }}>{error}</p>
             <a href="/discover" className="ef-hover-fill" style={{ textDecoration: "none", background: "rgba(52,211,153,0.2)", color: "#ffffff", border: "1px solid rgba(52,211,153,0.4)", borderRadius: 14, padding: "11px 22px", fontWeight: 700, fontSize: 14 }}>
               Ver todos los eventos
@@ -106,7 +105,7 @@ export default function OrganizerPage() {
             <header style={{ padding: "44px 0 34px", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center" }}>
               <Avatar name={host.name} src={host.avatar} />
               <div>
-                <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 500, margin: 0, lineHeight: 1.15 }}>{host.name}</h1>
+                <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 500, margin: 0, lineHeight: 1.15 }} translate="no">{host.name}</h1>
                 <p style={{ fontSize: 13.5, color: "#8fa3b1", margin: "6px 0 0" }}>
                   Organiza en {BRAND_NAME}{anio ? ` desde ${anio}` : ""}
                 </p>

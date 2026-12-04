@@ -2,6 +2,7 @@ import { DISCOVER_CATEGORIES } from "../lib/categories.js";
 import { CAT_ICONS, CategoryIcon, CalendarIcon, CATEGORY_STYLE } from "../lib/categoryIcons.jsx";
 import { IcoPin, IcoVideo, ROW_BOX, AttendeeStack } from "./ui.jsx";
 import { coverImgStyle } from "../lib/images.js";
+import { getLocale } from "../lib/i18n.js";
 
 // La tarjeta de evento del listado. Vive aquí y no dentro de Descubrir porque
 // la usan también el perfil de un organizador y cualquier listado que venga
@@ -45,7 +46,7 @@ export default function EventCard({ ev, destacado = false, duplicado = false }) 
   const cat   = DISCOVER_CATEGORIES.find(c => c.slug === ev.category)
     || DISCOVER_CATEGORIES.find(c => c.slug === "otro");
   const price = ev.isPaid
-    ? (ev.price ? `$${Number(ev.price).toLocaleString("es-CO")}` : "De pago")
+    ? (ev.price ? `$${Number(ev.price).toLocaleString(getLocale())}` : "De pago")
     : "Gratis";
   const horaInicio = formatTime12(ev.startTime);
   const lugar = (ev.location || ev.address || "").trim();
@@ -113,7 +114,7 @@ export default function EventCard({ ev, destacado = false, duplicado = false }) 
             margin: 0, fontSize: 15, fontWeight: 500, color: "#ffffff", lineHeight: 1.25,
             minWidth: 0, overflow: "hidden", display: "-webkit-box",
             WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
-          }}>
+          }} translate="no">
             {ev.title}
           </h3>
         </div>

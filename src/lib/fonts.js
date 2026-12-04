@@ -14,8 +14,8 @@ export const DEFAULT_FONT_ID = "tapin";
 
 export const EVENT_FONTS = [
   {
-    id: "tapin",
-    name: "TapIn",
+    id: "tapin",                  // id histórico: lo guardan los eventos ya creados
+    name: "Scan In",
     tagline: "La de siempre",
     note: "Neutra y clarísima. La que usa toda la app.",
     family: "'Onest', system-ui, -apple-system, sans-serif",

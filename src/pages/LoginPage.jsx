@@ -5,6 +5,8 @@ import { api, apiEnabled } from "../lib/api.js";
 import "../styles/typeform.css";
 import PosterMarquee from "../components/PosterMarquee.jsx";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
+import { ScanInLogo } from "../lib/brand.jsx";
+import { IcoMailbox } from "../components/ui.jsx";
 
 // Si se llegó al login desde una página de evento que exige cuenta (los que
 // requieren aprobación), se vuelve allí tras entrar en vez de ir a /app.
@@ -106,7 +108,7 @@ export default function LoginPage() {
         <aside className="login-arte" aria-hidden="true">
           <PosterMarquee />
           <div className="login-arte-texto">
-            <p style={{ margin: 0, fontSize: 13, letterSpacing: "0.14em", color: "rgba(229,238,255,0.7)" }}>TAPIN COLOMBIA</p>
+            <ScanInLogo height={84} />
             <p style={{ margin: "10px 0 0", fontSize: 40, fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1.08, color: "#fff" }}>
               Crea, llena y controla<br />la entrada de tus eventos.
             </p>
@@ -122,7 +124,7 @@ export default function LoginPage() {
               ← Inicio
             </button>
             <h1 className="tf-question">Inicia sesión</h1>
-            <p className="tf-hint">Accede a tu cuenta de TapIn.</p>
+            <p className="tf-hint">Accede a tu cuenta de Scan In.</p>
             <form onSubmit={handleLogin} style={{ marginTop: 24 }}>
               <input
                 className="tf-input-line"
@@ -198,7 +200,7 @@ export default function LoginPage() {
         {/* ── RESTABLECER ── */}
         {mode === "reset" && (
           <>
-            <div style={{ fontSize: 40, marginBottom: 20 }}>📩</div>
+            <div style={{ marginBottom: 20, color: "#6ee7b7" }}><IcoMailbox size={44} stroke={1.6} /></div>
             <h1 className="tf-question">Nueva contraseña</h1>
             <p className="tf-hint" style={{ marginBottom: 8 }}>Ingresa el código de 6 dígitos enviado a</p>
             <p style={{ fontWeight: 600, fontSize: 15, color: "#ffffff", marginBottom: 28, wordBreak: "break-all" }}>{email}</p>

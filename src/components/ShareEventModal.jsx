@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { publicBaseUrl } from "../lib/platform.js";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
+import { t } from "../lib/i18n.js";
 import "../styles/typeform.css";
 
 // ─── Compartir el evento recién publicado ───────────────────────────────────
@@ -32,7 +33,7 @@ const REDES = [
 export default function ShareEventModal({ event, onClose }) {
   const escritorio = useIsDesktop();
   const url = `${publicBaseUrl()}/e/${event.slug || event.id}`;
-  const texto = `¡Inscríbete a ${event.title}!`;
+  const texto = t(`¡Inscríbete a ${event.title}!`);
   const [copiado, setCopiado] = useState(false);
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export default function ShareEventModal({ event, onClose }) {
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 22 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <h3 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", color: "#fff" }}>Comparte tu evento</h3>
-            <p style={{ margin: "4px 0 0", fontSize: 14.5, color: "var(--tf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{event.title}</p>
+            <p style={{ margin: "4px 0 0", fontSize: 14.5, color: "var(--tf-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} translate="no">{event.title}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="ef-hover-fill"
             style={{ width: 40, height: 40, borderRadius: "50%", border: "none", background: "var(--tf-surface-2)", color: "#fff", cursor: "pointer", display: "grid", placeItems: "center", flexShrink: 0 }}>

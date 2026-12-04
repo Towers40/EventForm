@@ -130,7 +130,9 @@ export default function PosterMarquee({ variante = "fondo", filas: filasCinta = 
   );
 
   return (
-    <div className={esCinta ? "tapin-mq tapin-mq--cinta" : "tapin-mq"} aria-hidden="true">
+    // translate="no": son carteles de ejemplo (ilustración), no texto de la
+    // interfaz; traducirlos línea a línea los dejaría a medias.
+    <div className={esCinta ? "tapin-mq tapin-mq--cinta" : "tapin-mq"} aria-hidden="true" translate="no">
       <div className="tapin-mq-stack" style={{ gap }}>
         {rows.map((fila, i) => (
           <div className="tapin-mq-row" key={i}>
@@ -212,11 +214,11 @@ export default function PosterMarquee({ variante = "fondo", filas: filasCinta = 
           inset: 0;
           pointer-events: none;
           background:
-            radial-gradient(74% 54% at 50% 50%,
-              rgba(8,9,10,0.95) 0%,
-              rgba(8,9,10,0.86) 42%,
-              rgba(8,9,10,0.42) 72%,
-              rgba(8,9,10,0.06) 100%),
+            radial-gradient(80% 58% at 50% 50%,
+              rgba(8,9,10,0.66) 0%,
+              rgba(8,9,10,0.52) 45%,
+              rgba(8,9,10,0.24) 75%,
+              rgba(8,9,10,0) 100%),
             linear-gradient(180deg,
               rgba(14,15,17,0.9) 0%,
               rgba(14,15,17,0.08) 20%,

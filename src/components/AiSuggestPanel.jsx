@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DISCOVER_CATEGORIES } from "../lib/categories.js";
+import { getLocale, mes, dia } from "../lib/i18n.js";
 
 // Panel de sugerencias con IA del formulario de crear evento. La petición la
 // lleva useAiSuggestion (src/lib/useAiSuggestion.js); aquí solo se muestra lo
@@ -63,13 +64,13 @@ const pricePatch = (s) => (s.isPaid
   : { priceType: "free", isPaid: false, price: "" });
 
 const draftPrice = (p) => ((p.isPaid || p.priceType === "paid") && Number(p.price) > 0 ? Number(p.price) : 0);
-const cop = (n) => `$${Number(n).toLocaleString("es-CO")} COP`;
+const cop = (n) => `$${Number(n).toLocaleString(getLocale())} COP`;
 
 function scheduleLabel(sc) {
   if (!sc) return "";
   const [y, m, d] = sc.startDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
-  return `${DIAS[dt.getDay()]} ${d} ${MESES[m - 1]} · ${sc.startTime} – ${sc.endTime}`;
+  return `${dia(dt.getDay(), "short", DIAS)} ${d} ${mes(m - 1, "short", MESES)} · ${sc.startTime} – ${sc.endTime}`;
 }
 
 const Spark = ({ size = 18, className }) => (
@@ -147,7 +148,7 @@ function Cargando() {
 function aprendidoDe(meta = {}) {
   const n = meta.hostEvents || 0;
   const c = meta.corrections || 0;
-  if (!n) return meta.platformEvents ? "Basado en tu portada y en eventos parecidos de TapIn." : "Basado en tu portada.";
+  if (!n) return meta.platformEvents ? "Basado en tu portada y en eventos parecidos de Scan In." : "Basado en tu portada.";
   const base = `Basado en tu portada y en ${n === 1 ? "tu evento anterior" : `tus ${n} eventos anteriores`}`;
   return c ? `${base}, y en cómo ajustaste ${c === 1 ? "una sugerencia" : `${c} sugerencias`}.` : `${base}.`;
 }

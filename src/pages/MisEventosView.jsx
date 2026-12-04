@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { isSoldOut, capacityLabel, getCapacityMax } from "../lib/capacity.js";
 import { groupRegistrations } from "../lib/tickets.js";
-import { DataRow, IcoCalendar, IcoPin } from "../components/ui.jsx";
+import { DataRow, IcoCalendar, IcoPin, SHARE_PATHS } from "../components/ui.jsx";
 import "../styles/typeform.css";
 import { coverImgStyle } from "../lib/images.js";
+import { getLocale } from "../lib/i18n.js";
 
 function statusOf(ev) {
   const dateStr = ev.startDate || ev.date;
@@ -133,7 +134,7 @@ function fmtDate(dateStr) {
   if (!dateStr) return null;
   try {
     const [y, m, d] = dateStr.split("-");
-    return new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
+    return new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString(getLocale(), { day: "numeric", month: "short", year: "numeric" });
   } catch { return dateStr; }
 }
 
@@ -185,7 +186,7 @@ function EventCard({ ev, onOpen, onEdit, onValidate, onDelete, onShare, onToggle
                 {isPast ? "Pasado" : sold ? "Sold out" : "Activo"}
               </span>
             </div>
-            <h3 style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em", color: "#ffffff", margin: "0 0 6px", lineHeight: 1.2 }}>
+            <h3 translate="no" style={{ fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em", color: "#ffffff", margin: "0 0 6px", lineHeight: 1.2 }}>
               {ev.title}
             </h3>
             {dateLabel && (
@@ -247,7 +248,7 @@ function EventCard({ ev, onOpen, onEdit, onValidate, onDelete, onShare, onToggle
       <div style={{ padding: "6px 8px 10px", borderTop: "1px solid var(--tf-divider)", display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 2 }}>
         {[
           { label: "Inscritos", onClick: () => onOpen(), icon: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></> },
-          { label: "Compartir", onClick: onShare, icon: <><path d="M21.5 2.5 10.8 13.2" /><path d="M21.5 2.5 14.8 21.5l-4-8.3-8.3-4z" /></> },
+          { label: "Compartir", onClick: onShare, icon: SHARE_PATHS },
           { label: "Escanear", onClick: onValidate, icon: <><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></> },
           { label: "Editar", onClick: onEdit, icon: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></> },
           { label: "Eliminar", onClick: onDelete, danger: true, icon: <><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /></> },

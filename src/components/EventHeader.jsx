@@ -53,6 +53,7 @@ export default function EventHeader({ event, compact = false }) {
             color: NEGRO_PURO,
             lineHeight: 1.15,
           }}
+          translate="no"
         >
           {event.title}
         </h1>

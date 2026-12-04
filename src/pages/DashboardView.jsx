@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { getCapacityMax } from "../lib/capacity.js";
+import { SHARE_PATHS } from "../components/ui.jsx";
 import { CategoryIcon } from "../lib/categoryIcons.jsx";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
 import "../styles/typeform.css";
 import { coverImgStyle } from "../lib/images.js";
+import { mes } from "../lib/i18n.js";
 
 // ─── Dashboard del organizador ──────────────────────────────────────────────
 //
@@ -35,7 +37,7 @@ const esProximo = (ev, hoy) => (ev.endDate || fechaDe(ev) || "9999") >= hoy;
 
 function fechaCorta(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
-  return m ? `${Number(m[3])} ${MESES_CORTOS[Number(m[2]) - 1]}` : "Sin fecha";
+  return m ? `${Number(m[3])} ${mes(Number(m[2]) - 1, "short", MESES_CORTOS)}` : "Sin fecha";
 }
 function diasHasta(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
@@ -157,7 +159,7 @@ function GraficoInscripciones({ regs, rango, alto = 110 }) {
 
   const max = Math.max(1, ...cubos.map((c) => c.n));
   const delta = previo > 0 ? Math.round(((total - previo) / previo) * 100) : null;
-  const etiqueta = (d) => `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
+  const etiqueta = (d) => `${d.getDate()} ${mes(d.getMonth(), "short", MESES_CORTOS)}`;
 
   return (
     <div>
@@ -295,7 +297,7 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
                 ? <span style={{ width: 52, height: 52, borderRadius: 14, overflow: "hidden", flexShrink: 0, display: "block" }}><img src={proximo.headerImage} alt="" width={52} height={52} style={coverImgStyle(proximo.imagePos, proximo.imageZoom)} /></span>
                 : <CategoryIcon slug={proximo.category || "otro"} size={52} />}
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.015em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{proximo.title}</div>
+                <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.015em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} translate="no">{proximo.title}</div>
                 <div style={{ fontSize: 13.5, color: SUB, marginTop: 2 }}>
                   {fechaCorta(fechaDe(proximo))}{proximo.startTime ? ` · ${proximo.startTime}` : ""}{proximo.city ? ` · ${proximo.city}` : ""}
                 </div>
@@ -308,7 +310,7 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
             <Barra valor={n} max={cap || Math.max(n, 1)} />
             <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
               <AccionChica onClick={() => onOpen?.(proximo.id)} icono={<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></>}>Inscritos</AccionChica>
-              <AccionChica onClick={() => onShare?.(proximo)} icono={<><path d="M21.5 2.5 10.8 13.2" /><path d="M21.5 2.5 14.8 21.5l-4-8.3-8.3-4z" /></>}>Compartir</AccionChica>
+              <AccionChica onClick={() => onShare?.(proximo)} icono={SHARE_PATHS}>Compartir</AccionChica>
               <AccionChica onClick={() => onValidate?.(proximo.id)} icono={<><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></>}>Escanear</AccionChica>
             </div>
           </Seccion>

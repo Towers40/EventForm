@@ -5,7 +5,8 @@ import { COLOMBIA_CITIES } from "../lib/colombia.js";
 import { EVENT_TYPE_OTHER, EVENT_TYPE_PRESETS } from "../lib/colombia.js";
 import { searchPlacesInColombia } from "../lib/geocoding.js";
 import { VERDE_CORPORATIVO } from "../lib/theme.js";
-import { TapInMark } from "../lib/brand.jsx";
+import { ScanInLogo } from "../lib/brand.jsx";
+import { Glyph, IcoAlert, IcoMailbox } from "./ui.jsx";
 import { api } from "../lib/api.js";
 import { dominantColorFromFile } from "../lib/dominantColor.js";
 import DateTimePicker from "./DateTimePicker.jsx";
@@ -557,29 +558,30 @@ export default function OnboardingFlow({ onDraftReady }) {
         {/* ── BIENVENIDA ── */}
         {phase === 0 && (
           <div style={{ textAlign: "center", position: "relative" }}>
-            {/* Halo bajo el texto. El velo de la cinta apaga el centro de la
-                pantalla, pero el bloque de texto no siempre cae ahí (en móvil
-                es mucho más alto); este halo viaja con el contenido y asegura
-                el contraste pase el póster que pase por detrás. */}
+            {/* Halo bajo el texto. Viaja con el contenido y asegura el
+                contraste pase el póster que pase por detrás. Va translúcido y
+                desenfocado, con borde muy abierto: antes era casi opaco y se
+                veía como una mancha negra pesada encima de los pósters. La
+                legibilidad la completa la sombra suave del texto. */}
             <div
               aria-hidden="true"
               style={{
                 position: "absolute",
-                inset: "-90px -56px",
+                inset: "-120px -90px",
                 zIndex: -1,
                 pointerEvents: "none",
                 background:
-                  "radial-gradient(closest-side, rgba(6,7,8,0.97) 0%, rgba(6,7,8,0.92) 52%, rgba(6,7,8,0.6) 76%, rgba(6,7,8,0) 100%)",
+                  "radial-gradient(closest-side, rgba(6,7,8,0.62) 0%, rgba(6,7,8,0.5) 45%, rgba(6,7,8,0.24) 75%, rgba(6,7,8,0) 100%)",
+                filter: "blur(28px)",
               }}
             />
-            <div style={{ marginBottom: 36 }}>
-              <span style={{ display: "block", lineHeight: 1, marginBottom: 10 }}><TapInMark size={48} color={VERDE_CORPORATIVO} /></span>
-              <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.14em", color: "var(--tf-muted)" }}>TAPIN COLOMBIA</span>
+            <div style={{ marginBottom: 32, display: "flex", justifyContent: "center" }}>
+              <ScanInLogo height={92} />
             </div>
-            <h1 className="tf-question" style={{ fontSize: "clamp(34px, 9vw, 52px)", fontWeight: 600, lineHeight: 1.05, letterSpacing: "-0.035em", marginBottom: 18 }}>
+            <h1 className="tf-question" style={{ fontSize: "clamp(34px, 9vw, 52px)", fontWeight: 600, lineHeight: 1.05, letterSpacing: "-0.035em", marginBottom: 18, textShadow: "0 2px 18px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.6)" }}>
               Empecemos a crear tu próximo evento
             </h1>
-            <p className="tf-hint" style={{ maxWidth: 460, margin: "0 auto 40px", fontSize: 16 }}>
+            <p className="tf-hint" style={{ maxWidth: 460, margin: "0 auto 40px", fontSize: 16, color: "rgba(229,238,255,0.86)", textShadow: "0 1px 12px rgba(0,0,0,0.85), 0 1px 2px rgba(0,0,0,0.7)" }}>
               Del club de running al festival, del cumpleaños a la conferencia.
               Configúralo en minutos, inscribe asistentes y controla el acceso con QR.
             </p>
@@ -600,13 +602,14 @@ export default function OnboardingFlow({ onDraftReady }) {
               >
                 Iniciar sesión
               </button>
+              {/* Encerrado como los demás, con el texto en tornasol. */}
               <button
                 type="button"
                 onClick={() => nav("/discover")}
-                className="soft-btn ef-hover-fill"
-                style={{ width: "100%", background: "transparent", color: "var(--tf-text)", textDecoration: "underline", textUnderlineOffset: 4, minHeight: 44 }}
+                className="soft-btn soft-btn-secondary"
+                style={{ width: "100%", background: "rgba(0,0,0,0.55)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)" }}
               >
-                Descubrir eventos
+                <span className="tornasol">Descubrir eventos</span>
               </button>
             </div>
           </div>
@@ -739,7 +742,7 @@ export default function OnboardingFlow({ onDraftReady }) {
             </div>
             {dateErr && (
               <p style={{ color: "#f87171", fontWeight: 700, marginTop: 16, fontSize: 14 }}>
-                ⚠️ {dateErr}
+                <Glyph icon={IcoAlert} />{dateErr}
               </p>
             )}
           </>
@@ -892,7 +895,7 @@ export default function OnboardingFlow({ onDraftReady }) {
         {/* ── PASO 8: Código de verificación ── */}
         {phase === 8 && (
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 48, marginBottom: 20 }}>📩</div>
+            <div style={{ marginBottom: 20, color: "#6ee7b7", display: "flex", justifyContent: "center" }}><IcoMailbox size={52} stroke={1.6} /></div>
             <h2 className="tf-question">Ingresa tu código</h2>
             <p className="tf-hint" style={{ maxWidth: 380, margin: "0 auto 8px" }}>
               Enviamos un código de {CODE_LEN} dígitos a

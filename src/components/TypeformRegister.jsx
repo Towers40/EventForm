@@ -3,7 +3,7 @@ import { validateRegistrationForm } from "../lib/tickets.js";
 import { isSoldOut } from "../lib/capacity.js";
 import { loadEventFont, eventFontProps } from "../lib/fonts.js";
 import { eventTint } from "../lib/dominantColor.js";
-import { EventTintLayer } from "./ui.jsx";
+import { EventTintLayer, Glyph, IcoAlert } from "./ui.jsx";
 import "../styles/typeform.css";
 
 const CONSENT_PRIVACY_ID = "__consent_privacy__";
@@ -234,7 +234,7 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
           <h1 style={{ fontSize: 22, fontWeight: 500, color: "#ffffff", margin: 0, lineHeight: 1.2 }}>
             Inscripción
           </h1>
-          <p {...eventFontProps(event.fontId, {
+          <p translate="no" {...eventFontProps(event.fontId, {
             extraStyle: { fontSize: 14, color: "#8fa3b1", margin: "4px 0 0" },
           })}>{event.title}</p>
         </div>
@@ -295,7 +295,7 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
               <FieldWidget field={field} value={form[field.id]} onChange={setField} />
               {errors[field.id] && (
                 <p style={{ color: "#f87171", fontSize: 12, marginTop: 6, fontWeight: 600 }}>
-                  ⚠ {errors[field.id]}
+                  <Glyph icon={IcoAlert} />{errors[field.id]}
                 </p>
               )}
             </div>
@@ -337,7 +337,7 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
             </label>
             {errors[CONSENT_PRIVACY_ID] && (
               <p style={{ color: "#f87171", fontSize: 12, marginTop: 10, fontWeight: 600 }}>
-                ⚠ {errors[CONSENT_PRIVACY_ID]}
+                <Glyph icon={IcoAlert} />{errors[CONSENT_PRIVACY_ID]}
               </p>
             )}
           </div>

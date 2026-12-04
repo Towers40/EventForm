@@ -9,7 +9,7 @@ export default function PrivacyPage() {
 
       <h2>1. Responsable</h2>
       <p>
-        TapIn Colombia («nosotros», «la plataforma») es responsable del tratamiento de los datos
+        Scan In («nosotros», «la plataforma») es responsable del tratamiento de los datos
         personales recogidos a través de los formularios de inscripción a eventos publicados por
         anfitriones registrados.
       </p>

@@ -1,8 +1,10 @@
-# 🚀 TapIn — Manual de Contexto y Desarrollo
+# 🚀 Scan In — Manual de Contexto y Desarrollo
 
-> La app se llama **TapIn** (antes "EventForm"). El repo de GitHub sigue siendo
-> `Towers40/EventForm` y el dominio de producción `event-form-navy.vercel.app`;
-> no se renombraron para no romper CI/CD ni enlaces.
+> La app se llama **Scan In** (dic 2026; antes "TapIn" y "EventForm"). El repo de
+> GitHub sigue siendo `Towers40/EventForm`, el dominio `event-form-navy.vercel.app`
+> y los ids internos (`co.tapin.app`, fuente `tapin`, clases `tapin-mq`, correo
+> `tapinwalletcol@gmail.com`); no se renombraron para no romper CI/CD, enlaces ni
+> datos guardados.
 
 Instrucciones de arquitectura, stack y estilo para el asistente de IA. 
 
@@ -27,6 +29,28 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   avatar (`ef_avatar_<user>`), borrador del builder. Todo desarrollo nuevo es `async/await`.
 * El cliente nunca habla directo con Turso; todo pasa por `/api`.
 
+## 🏷️ Marca
+* Logo = boleta "scan in★" (`marca/scanin-logo.svg`, ver `marca/README.md`). Ya
+  lleva el nombre: **no** escribir "Scan In" al lado ni debajo. En la app:
+  `ScanInLogo` (`src/lib/brand.jsx`). Favicon, iconos, `og-image.png` y el PNG de
+  los correos salen de `node scripts/brand-assets.mjs`; al regenerar, subir el
+  `?v=` de `index.html`.
+
+## 🌍 Idioma según el país (`src/lib/i18n.js`)
+* La app está escrita en español; ese texto es la clave. Idiomas: es, en, pt.
+  Orden: elección en Mi cuenta → Idioma (`ef_lang`, o `?lang=xx`) → país de la IP
+  (`GET /api/geo`, cabecera `x-vercel-ip-country`; hispanohablante → es, lusófono
+  → pt) → idioma del navegador → inglés (sin país: español). País cacheado 7 días.
+* Traduce un observador del DOM con `src/locales/en.js` y `pt.js` (texto,
+  placeholder, title, aria-label). **Al añadir un texto de interfaz, añadirlo a
+  los dos diccionarios** (si no, sale en español). Textos con números: `patterns`.
+  Fuera del DOM (canvas, compartir, calendario) usar `t("…")`; alert/confirm/
+  prompt ya se traducen solos. Fechas/números con `getLocale()`, `mes()`, `dia()`,
+  `fmtDate()` — nunca `"es-CO"` fijo.
+* Contenido del usuario (títulos, descripciones, nombres): `translate="no"` en el
+  elemento. Palabra ambigua: `data-i18n="ctx"` y clave `"Texto@ctx"`
+  (p. ej. `Inicio@evento` = Start, no Home). En español no se carga nada.
+
 ## 🎨 UI y estilo
 * **Una sola estética: negro puro + esmeralda, inspirada en plata.co** (nov 2026).
   Fondo `#000`; tarjetas y campos blancos translúcidos sin borde (`--tf-surface`
@@ -37,6 +61,12 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   (píldora `#fff` + texto negro), no en verde. Denegado rojo `rgba(220,38,38,*)`.
 * **Tipografía Onest** (Google Fonts, variable): titulares 600 con tracking
   negativo (`-0.02em` a `-0.035em`), alineados a la izquierda; jerarquía por tamaño.
+* **Sin emojis en ninguna parte** (ni en correos): todo símbolo es un icono de
+  trazo de `src/components/ui.jsx` (`IcoSearch`, `IcoAlert`, `IcoHourglass`…;
+  dentro de una frase con `<Glyph icon={…} />`). Compartir = flecha hacia arriba
+  sobre bandeja curva (`IcoShare` / `SHARE_PATHS`), nunca el avión de papel.
+* **"Descubrir eventos"** va en botón con contorno (`.soft-btn-secondary`) y el
+  texto en tornasol (`<span className="tornasol">`).
 * **Categorías:** baldosas tipo app (`CategoryIcon` en `src/lib/categoryIcons.jsx`):
   color de la categoría translúcido (~30 %) + glifo en tono claro de su familia.
   En Descubrir van en círculo (`round`) dentro de `CategoryCarousel.jsx`: bucle
@@ -62,8 +92,8 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   evento ("Ver entrada" y tras inscribirse) y `/t/:id`. En ordenador va en dos
   columnas. No crear otra vista de entrada: añadir props a esta.
 * **Menús desplegables:** se abren EN la página (empujan el contenido), sin
-  ventana ni fondo: `MenuFila` en HostApp (catálogo de campos con "+",
-  visibilidad). Compartir evento: `ShareEventModal` con logos; cada red copia
+  ventana ni fondo: `MenuFila` + `Chevron` de `ui.jsx` (catálogo de campos con
+  "+", visibilidad, opciones de Inscritos, idioma). Compartir evento: `ShareEventModal` con logos; cada red copia
   el enlace y se abre.
 * **Forma:** tarjetas radio 24, botones 52 px radio 14 (no píldora), campos 56 px
   radio 16. Clases: `.soft-btn-primary` (CTA), `.soft-btn-secondary` (contorno

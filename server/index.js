@@ -1759,6 +1759,17 @@ app.get("/api/public/hosts/:id", requireDb, async (req, res) => {
   } catch (e) { serverError(res, e); }
 });
 
+// País desde el que se abre la app, para elegir el idioma (src/lib/i18n.js).
+// Vercel lo calcula de la IP en su borde y lo manda en `x-vercel-ip-country`
+// (ISO 3166-1, p. ej. "CO"): no pide permiso de ubicación ni guarda nada. En
+// local no hay cabecera y el cliente cae al idioma del navegador. No necesita
+// base de datos, así que responde aunque falte Turso.
+app.get("/api/geo", (req, res) => {
+  const cc = String(req.headers["x-vercel-ip-country"] || "").toUpperCase();
+  res.set("Cache-Control", "private, no-store");
+  res.json({ country: /^[A-Z]{2}$/.test(cc) ? cc : null });
+});
+
 app.get("/api/health", (_, res) => {
   if (!dbReady) return res.status(503).json({ ok: false, needsConfig: true, error: "Agrega TURSO_URL en Vercel → Settings → Environment Variables" });
   // Diagnóstico: sin Cloudinary las portadas se guardan en base64 dentro del
@@ -1771,7 +1782,7 @@ if (dbReady) {
   initDb()
     .then(() => {
       if (!process.env.VERCEL) {
-        app.listen(PORT, () => console.log(`TapIn API http://localhost:${PORT}`));
+        app.listen(PORT, () => console.log(`Scan In API http://localhost:${PORT}`));
       }
     })
     .catch((e) => {
@@ -1779,7 +1790,7 @@ if (dbReady) {
       if (!process.env.VERCEL) process.exit(1);
     });
 } else if (!process.env.VERCEL) {
-  app.listen(PORT, () => console.log(`TapIn API http://localhost:${PORT}`));
+  app.listen(PORT, () => console.log(`Scan In API http://localhost:${PORT}`));
 }
 
 export default app;

@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { api } from "../lib/api.js";
 import "../styles/typeform.css";
+import { IcoHourglass, IcoCheckCircle, IcoAlert } from "../components/ui.jsx";
 
 export default function VerifyEmailPage() {
   const [params] = useSearchParams();
@@ -40,14 +41,14 @@ export default function VerifyEmailPage() {
       <div className="tf-body" style={{ textAlign: "center" }}>
         {status === "verifying" && (
           <>
-            <div style={{ fontSize: 48, marginBottom: 24, opacity: 0.4 }}>⏳</div>
+            <div style={{ marginBottom: 24, opacity: 0.5, display: "flex", justifyContent: "center" }}><IcoHourglass size={48} stroke={1.6} /></div>
             <h2 className="tf-question">Verificando tu correo…</h2>
             <p className="tf-hint">Un momento, por favor.</p>
           </>
         )}
         {status === "ok" && (
           <>
-            <div style={{ fontSize: 56, marginBottom: 20 }}>✅</div>
+            <div style={{ marginBottom: 20, color: "#34d399", display: "flex", justifyContent: "center" }}><IcoCheckCircle size={56} stroke={1.6} /></div>
             <h2 className="tf-question">
               ¡Correo confirmado!
             </h2>
@@ -58,7 +59,7 @@ export default function VerifyEmailPage() {
         )}
         {status === "error" && (
           <>
-            <div style={{ fontSize: 48, marginBottom: 20 }}>⚠️</div>
+            <div style={{ marginBottom: 20, color: "#fbbf24", display: "flex", justifyContent: "center" }}><IcoAlert size={48} stroke={1.6} /></div>
             <h2 className="tf-question">Enlace inválido</h2>
             <p className="tf-hint">{errMsg}</p>
             <button

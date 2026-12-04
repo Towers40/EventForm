@@ -1,23 +1,26 @@
-// Identidad de marca TapIn, centralizada para usarla en toda la app.
-export const BRAND_NAME    = "TapIn";
+// Identidad de marca Scan In, centralizada para usarla en toda la app.
+//
+// El logo es la boleta "scan in★" (marca/scanin-logo.svg). Ya lleva el nombre
+// dentro, así que NO se escribe el nombre al lado ni debajo del logo.
+// Los iconos, el favicon y la imagen para compartir el enlace salen del mismo
+// archivo con `node scripts/brand-assets.mjs` (ver marca/README.md).
+export const BRAND_NAME    = "Scan In";
 export const CONTACT_EMAIL = "tapinwalletcol@gmail.com";
 
-// Logo TapIn: símbolo "contactless / tap" (un punto con ondas que se expanden),
-// el mismo gesto de pagar o entrar acercando el celular — rápido, fácil, seguro.
-// Reemplaza al antiguo círculo verde liso. Hereda el color con currentColor.
-export function TapInMark({ size = 20, color = "currentColor", style }) {
+export const LOGO_SRC = "/brand/scanin-logo.svg";
+const RATIO = 453.8 / 283; // ancho / alto del logo
+
+/** Logo de Scan In (boleta con el nombre). `height` en px. */
+export function ScanInLogo({ height = 36, style, className }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      style={{ display: "inline-block", verticalAlign: "middle", ...style }}
-    >
-      <circle cx="7" cy="17" r="2.4" fill={color} />
-      <path d="M7 11 A6 6 0 0 1 13 17" stroke={color} strokeWidth="2.2" strokeLinecap="round" fill="none" />
-      <path d="M7 6.5 A10.5 10.5 0 0 1 17.5 17" stroke={color} strokeWidth="2.2" strokeLinecap="round" fill="none" />
-    </svg>
+    <img
+      src={LOGO_SRC}
+      alt={BRAND_NAME}
+      width={Math.round(height * RATIO)}
+      height={height}
+      draggable={false}
+      className={className}
+      style={{ display: "block", width: Math.round(height * RATIO), height, flexShrink: 0, ...style }}
+    />
   );
 }

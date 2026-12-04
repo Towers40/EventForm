@@ -1,3 +1,4 @@
+import { Glyph, IcoAlert } from "./ui.jsx";
 // Aviso de despliegue que NO es producción.
 //
 // Vercel crea una URL de preview por cada push y quedan vivas para siempre.
@@ -33,7 +34,7 @@ export default function BuildBanner() {
         fontFamily: "-apple-system, system-ui, sans-serif",
       }}>
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          ⚠️ Versión de prueba ({__BUILD_ENV__} · {__BUILD_ID__}) — no es producción
+          <Glyph icon={IcoAlert} />Versión de prueba ({__BUILD_ENV__} · {__BUILD_ID__}) — no es producción
         </span>
         <a
           href={PROD_URL + aquiVoy}

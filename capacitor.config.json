@@ -1,6 +1,6 @@
 {
   "appId": "co.tapin.app",
-  "appName": "TapIn",
+  "appName": "Scan In",
   "webDir": "dist",
   "server": {
     "androidScheme": "https",

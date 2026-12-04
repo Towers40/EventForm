@@ -590,6 +590,28 @@ h1, h2, h3, .ef-title {
   background: rgba(229,238,255,0.08);
 }
 .soft-btn-primary:hover { background: var(--tf-accent-press); }
+
+/* Texto tornasol (iridiscente): un degradado de tonos pastel que se desliza
+   despacio por las letras. Solo para "Descubrir eventos"; no es un color de
+   acción y no compite con el esmeralda del CTA. */
+.tornasol {
+  background-image: linear-gradient(100deg,
+    #6ee7b7 0%, #7dd3fc 17%, #c4b5fd 34%, #f9a8d4 50%, #fde68a 67%, #a7f3d0 84%, #6ee7b7 100%);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: tornasol-brillo 7s linear infinite;
+}
+@keyframes tornasol-brillo {
+  from { background-position: 0% 50%; }
+  to   { background-position: 200% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tornasol { animation: none; }
+}
 /* Tercer nivel: superficie gris, para acciones que no compiten con la principal. */
 .soft-btn-ghost {
   background: var(--tf-surface-2);

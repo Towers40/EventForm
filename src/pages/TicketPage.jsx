@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, apiEnabled } from "../lib/api.js";
 import PendingQr, { PendingNotice } from "../components/PendingQr.jsx";
-import { BRAND_NAME, TapInMark } from "../lib/brand.jsx";
+import { ScanInLogo } from "../lib/brand.jsx";
 import { loadEventFont, eventFontProps } from "../lib/fonts.js";
 import { eventTint } from "../lib/dominantColor.js";
 import { EventTintLayer } from "../components/ui.jsx";
 import TicketWallet from "../components/TicketWallet.jsx";
+import { mes, dia } from "../lib/i18n.js";
 import "../styles/typeform.css";
 
 const DAYS_ES   = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -17,7 +18,7 @@ function fmt(dateStr, timeStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
   if (!y) return "Fecha por confirmar";
   const dt = new Date(y, m - 1, d);
-  const base = `${DAYS_ES[dt.getDay()]}, ${d} ${MONTHS_ES[m - 1]} ${y}`;
+  const base = `${dia(dt.getDay(), "short", DAYS_ES)}, ${d} ${mes(m - 1, "short", MONTHS_ES)} ${y}`;
   return timeStr ? `${base} · ${timeStr}` : base;
 }
 
@@ -59,17 +60,16 @@ export default function TicketPage() {
     <div className="tf-screen" style={{ display: "block", overflowY: "auto", minHeight: "100dvh" }}>
       <EventTintLayer tinte={eventTint(ev?.themeColor)} />
       <div style={{ maxWidth: 460, margin: "0 auto", padding: "32px 16px 60px", position: "relative", zIndex: 1 }}>
-        {/* La marca TapIn queda FUERA de la letra del evento: es de la app. */}
-        <div style={{ textAlign: "center", marginBottom: 22 }}>
-          <TapInMark size={20} color="#6ee7b7" />
-          <span style={{ color: "#ffffff", fontWeight: 800, fontSize: 17, marginLeft: 8 }}>{BRAND_NAME}</span>
+        {/* La marca queda FUERA de la letra del evento: es de la app. */}
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 22 }}>
+          <ScanInLogo height={44} />
         </div>
 
 
         {ev && (
           <div style={{ textAlign: "center", marginBottom: 18 }}>
             {/* Solo el nombre lleva la letra del evento. */}
-            <h1 {...eventFontProps(ev?.fontId, {
+            <h1 translate="no" {...eventFontProps(ev?.fontId, {
               extraStyle: { fontSize: 22, fontWeight: 500, color: "#ffffff", margin: "0 0 6px" },
             })}>{ev.title}</h1>
             <p style={{ fontSize: 13.5, color: "#a7f3d0", margin: 0 }}>{fmt(ev.startDate || ev.date, ev.startTime)}</p>

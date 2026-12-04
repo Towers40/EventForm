@@ -4,6 +4,8 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { uploadImage } from "../lib/upload.js";
 import { PROFILE_KEYS } from "../../shared/profileFields.js";
 import "../styles/typeform.css";
+import { Glyph, IcoAlert, MenuFila, Chevron } from "../components/ui.jsx";
+import { getLocale, LANGS, getChoice, setChoice, useLang } from "../lib/i18n.js";
 
 export default function MiCuentaView() {
   const { user, token, logout, loginWithToken, patchUser } = useAuth();
@@ -124,7 +126,7 @@ export default function MiCuentaView() {
     try {
       const r = await fn(token);
       const txt = r.scanned === 0
-        ? `No quedan ${nombre} en base64. Todo migrado. ✔`
+        ? `No quedan ${nombre} en base64. Todo migrado.`
         : `Migradas ${r.migrated} de ${r.scanned}${r.failed ? ` (${r.failed} fallidas)` : ""}.`;
       setMigrateMsg({ text: txt, ok: !r.failed });
     } catch (ex) {
@@ -193,7 +195,7 @@ export default function MiCuentaView() {
             Miembro desde
           </label>
           <p style={{ fontSize: 14, color: "rgba(229,238,255,0.5)", marginBottom: 20 }}>
-            {user?.createdAt ? new Date(user.createdAt).toLocaleDateString("es-CO", { year: "numeric", month: "long", day: "numeric" }) : "—"}
+            {user?.createdAt ? new Date(user.createdAt).toLocaleDateString(getLocale(), { year: "numeric", month: "long", day: "numeric" }) : "—"}
           </p>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button type="submit" className="soft-btn soft-btn-primary ef-hover-fill" style={{ fontSize: 15 }} disabled={nameBusy}>
@@ -281,6 +283,8 @@ export default function MiCuentaView() {
         </div>
       )}
 
+      <IdiomaCard />
+
       {/* Cerrar sesión */}
       <div className="panel-card" style={{ padding: 20, display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
         <div>
@@ -352,7 +356,7 @@ export default function MiCuentaView() {
             />
             {deleteErr && (
               <p style={{ color: "#f87171", fontWeight: 700, fontSize: 13, margin: "0 0 12px" }}>
-                ⚠️ {deleteErr}
+                <Glyph icon={IcoAlert} />{deleteErr}
               </p>
             )}
             <div style={{ display: "flex", gap: 12 }}>
@@ -461,6 +465,62 @@ function DatosInscripcion({ user, token, patchUser }) {
           {msg && <span style={{ fontSize: 13, color: msg.startsWith("✓") ? "#34d399" : "#f87171", fontWeight: 600 }}>{msg}</span>}
         </div>
       </form>
+    </div>
+  );
+}
+
+// ── Idioma ──────────────────────────────────────────────────────────────────
+// Por defecto la app sale en el idioma del país desde el que se abre
+// (src/lib/i18n.js). Aquí se puede fijar otro o volver al automático. Los
+// nombres de los idiomas van en su propio idioma (translate="no").
+const PIN = (
+  <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" /><circle cx="12" cy="10" r="3" />
+  </svg>
+);
+const sigla = (code) => <span style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.04em" }}>{code.toUpperCase()}</span>;
+
+function IdiomaCard() {
+  const lang = useLang();
+  const [eleccion, setEleccion] = useState(getChoice);
+  const [abierto, setAbierto] = useState(false);
+  const elegir = async (c) => {
+    setAbierto(false);
+    setEleccion(c);
+    await setChoice(c);
+  };
+  const actual = eleccion === "auto"
+    ? { icon: PIN, label: "Automático (según tu ubicación)", desc: LANGS[lang].label }
+    : { icon: sigla(eleccion), label: LANGS[eleccion].label, desc: null };
+  return (
+    <div className="panel-card" style={{ marginBottom: 20 }}>
+      <div className="panel-card-header">
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500, color: "#ffffff" }}>Idioma</h2>
+      </div>
+      <div style={{ padding: 16 }}>
+        <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--tf-muted)", lineHeight: 1.5 }}>
+          La app se muestra en el idioma del país desde el que la abres. Puedes fijar otro.
+        </p>
+        <button type="button" onClick={() => setAbierto((v) => !v)} aria-haspopup="listbox" aria-expanded={abierto} className="ef-hover-fill"
+          style={{ width: "100%", minHeight: 56, display: "flex", alignItems: "center", gap: 12, textAlign: "left", padding: "8px 16px 8px 8px", border: "none", borderRadius: 16, background: "var(--tf-field)", color: "#fff", cursor: "pointer" }}>
+          <span style={{ width: 40, height: 40, borderRadius: 12, background: "var(--tf-surface-2)", display: "grid", placeItems: "center", flexShrink: 0 }}>{actual.icon}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 16, fontWeight: 500 }} translate={eleccion === "auto" ? undefined : "no"}>{actual.label}</span>
+            {actual.desc && <span style={{ display: "block", fontSize: 13, color: "var(--tf-muted)", marginTop: 1 }} translate="no">{actual.desc}</span>}
+          </span>
+          <Chevron open={abierto} />
+        </button>
+        {abierto && (
+          <div role="listbox" aria-label="Idioma" className="ef-menu-in" style={{ marginTop: 6, padding: 6, borderRadius: 16, background: "var(--tf-field)" }}>
+            <MenuFila icon={PIN} label="Automático (según tu ubicación)" active={eleccion === "auto"} onClick={() => elegir("auto")} />
+            {Object.entries(LANGS).map(([code, l]) => (
+              <div key={code} translate="no">
+                <MenuFila icon={sigla(code)} label={l.label} active={eleccion === code} onClick={() => elegir(code)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

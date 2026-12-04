@@ -1,4 +1,5 @@
 import { inputStyle, NEGRO_PURO } from "../lib/theme.js";
+import { Glyph, IcoAlert } from "./ui.jsx";
 
 export default function FieldInput({ field, value, onChange, error }) {
   const set = (v) => onChange(field.id, v);
@@ -130,7 +131,7 @@ export function FieldError({ error }) {
   if (!error) return null;
   return (
     <div style={{ color: "#000", fontSize: 12, marginTop: 4, fontWeight: 700 }}>
-      ⚠️ {error}
+      <Glyph icon={IcoAlert} />{error}
     </div>
   );
 }

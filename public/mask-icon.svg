@@ -1,7 +1,1 @@
-<!-- Icono para pestañas ancladas de Safari: silueta monocroma, sin fondo.
-     Safari lo tiñe con el color de `mask-icon` en el HTML. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
-  <path fill="black" d="M4.2 10.4a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8z"/>
-  <path fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round" d="M4.2 7.2A5.1 5.1 0 0 1 9.3 12.3"/>
-  <path fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round" d="M4.2 3.3A9 9 0 0 1 13.2 12.3"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-19.2 -103.10000000000001 453.8 453.8"><g transform="rotate(-6 210 118)"><path d="M28 0 H276 A26 26 0 0 0 302 26 V210 A26 26 0 0 0 276 236 H28 Q0 236 0 208 V144 A26 26 0 0 0 0 92 V28 Q0 0 28 0 Z"/><g transform="rotate(8 302 140)"><path d="M302 26 A26 26 0 0 0 328 0 H392 Q420 0 420 28 V208 Q420 236 392 236 H328 A26 26 0 0 0 302 210 V26 Z"/></g></g></svg>

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { resolveLimit, hoursFor, minutesFor, clampToLimit, MINUTE_VALUES } from "../lib/datetime.js";
+import { mes, dia } from "../lib/i18n.js";
 
 const MONTHS_ES  = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
 const DAYS_ES    = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
@@ -17,7 +18,7 @@ function generateDates(desde) {
     const dy = String(d.getDate()).padStart(2, "0");
     opts.push({
       value: `${y}-${mo}-${dy}`,
-      label: `${DAYS_ES[d.getDay()]} ${d.getDate()} ${MONTHS_ES[d.getMonth()]}`,
+      label: `${dia(d.getDay(), "short", DAYS_ES)} ${d.getDate()} ${mes(d.getMonth(), "short", MONTHS_ES)}`,
     });
   }
   return opts;
@@ -29,7 +30,7 @@ function parseDateLabel(dateStr) {
   const [y, mo, d] = dateStr.split("-").map(Number);
   if (!y || !mo || !d) return null;
   const dt = new Date(y, mo - 1, d);
-  return `${DAYS_ES[dt.getDay()]} ${d} ${MONTHS_ES[mo - 1]}`;
+  return `${dia(dt.getDay(), "short", DAYS_ES)} ${d} ${mes(mo - 1, "short", MONTHS_ES)}`;
 }
 
 function parseTimeLabel(timeStr) {

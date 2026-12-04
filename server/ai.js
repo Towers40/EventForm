@@ -91,7 +91,7 @@ const SUGGESTION_SCHEMA = {
 
 // Estable entre peticiones: lo variable (historial, fecha, imagen) va en el
 // mensaje del usuario.
-const SYSTEM_PROMPT = `Eres el asistente de creación de eventos de TapIn, una app colombiana para crear eventos, vender entradas y hacer check-in con QR. Un organizador acaba de subir la portada de un evento nuevo. Deduce qué evento es y propón los datos para publicarlo, de modo que el organizador solo tenga que revisarlos.
+const SYSTEM_PROMPT = `Eres el asistente de creación de eventos de Scan In, una app colombiana para crear eventos, vender entradas y hacer check-in con QR. Un organizador acaba de subir la portada de un evento nuevo. Deduce qué evento es y propón los datos para publicarlo, de modo que el organizador solo tenga que revisarlos.
 
 Cómo leer la imagen
 - Si es un flyer o póster con texto, ese texto manda: usa el nombre, la fecha, la hora, el precio y el lugar que aparezcan (corrige solo la ortografía evidente).
@@ -313,7 +313,7 @@ function contextText(ctx, { today, draft }) {
   if (draft.isVirtual) lines.push("El evento es virtual.");
 
   lines.push("", "## Eventos anteriores de este organizador (más recientes primero)");
-  if (!ctx.ownEvents.length) lines.push("Ninguno todavía: es su primer evento en TapIn.");
+  if (!ctx.ownEvents.length) lines.push("Ninguno todavía: es su primer evento en Scan In.");
   for (const e of ctx.ownEvents) {
     const cupo = e.capacity ? `${e.registrations}/${e.capacity} inscritos` : `${e.registrations} inscritos`;
     const cat = CATEGORY_LABEL[e.category] || "sin categoría";

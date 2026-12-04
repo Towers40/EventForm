@@ -1,6 +1,8 @@
 import { useRef, useState, useEffect } from "react";
 import PendingQr, { PendingNotice } from "./PendingQr.jsx";
 import { publicBaseUrl } from "../lib/platform.js";
+import { IcoShare } from "./ui.jsx";
+import { t as tr } from "../lib/i18n.js";
 
 // Varias entradas de un mismo evento, una al lado de otra: se pasa de una a
 // otra deslizando a los lados, sin apilarlas en vertical ni salir de la
@@ -90,8 +92,8 @@ export default function TicketCarousel({ tickets, eventTitle, qrSize = 200, onIn
                   <button
                     type="button"
                     onClick={() => navigator.share({
-                      title: `Mi entrada: ${eventTitle}`,
-                      text: `Mi entrada (QR) para ${eventTitle} — ID: ${t.id}`,
+                      title: tr(`Mi entrada: ${eventTitle}`),
+                      text: tr(`Mi entrada (QR) para ${eventTitle} — ID: ${t.id}`),
                       url: `${publicBaseUrl()}/t/${t.id}`,
                     }).catch(() => {})}
                     style={{
@@ -102,7 +104,7 @@ export default function TicketCarousel({ tickets, eventTitle, qrSize = 200, onIn
                       display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
                     }}
                   >
-                    ↗ {varias ? `Compartir entrada ${i + 1}` : "Compartir ticket"}
+                    <IcoShare />{varias ? `Compartir entrada ${i + 1}` : "Compartir ticket"}
                   </button>
                 )}
               </div>

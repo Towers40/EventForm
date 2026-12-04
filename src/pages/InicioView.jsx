@@ -1,8 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import "../styles/typeform.css";
-import { TapInMark } from "../lib/brand.jsx";
+import { ScanInLogo } from "../lib/brand.jsx";
 import PosterMarquee from "../components/PosterMarquee.jsx";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
+import { SHARE_PATHS } from "../components/ui.jsx";
 
 // Inicio del anfitrión, con la estructura de plata.co: titular grande, una sola
 // acción principal, cifras grandes y pasos "icono + título + una línea".
@@ -21,7 +22,7 @@ const STEPS = [
     title: "Crea tu evento", desc: "Nombre, fecha, lugar y aforo. Listo en menos de 3 minutos." },
   { icon: ico(<><path d="M9 5h11M9 12h11M9 19h11" /><circle cx="4.5" cy="5" r="1.5" /><circle cx="4.5" cy="12" r="1.5" /><circle cx="4.5" cy="19" r="1.5" /></>),
     title: "Arma el formulario", desc: "Pide solo lo que necesitas: nombre, correo, teléfono u opciones." },
-  { icon: ico(<><path d="M21.5 2.5 10.8 13.2" /><path d="M21.5 2.5 14.8 21.5l-4-8.3-8.3-4z" /></>),
+  { icon: ico(SHARE_PATHS),
     title: "Comparte el enlace", desc: "Por WhatsApp o Instagram. La gente se inscribe sola." },
   { icon: ico(<><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></>),
     title: "Escanea en la puerta", desc: "Valida cada QR con la cámara de tu celular, en segundos." },
@@ -44,7 +45,7 @@ export default function InicioView({ events, onNew, onGoTo }) {
         </section>
 
         <section className="inicio-texto">
-          <TapInMark size={30} color="var(--tf-accent)" />
+          <ScanInLogo height={52} />
           <h1 className="inicio-titulo">Crea tu evento en minutos</h1>
           <p className="inicio-sub">
             Inscripciones, entradas con QR y control de acceso desde tu celular.
@@ -54,7 +55,7 @@ export default function InicioView({ events, onNew, onGoTo }) {
               Crear evento
             </button>
             <button type="button" className="soft-btn soft-btn-secondary" onClick={() => nav("/discover")}>
-              Descubrir eventos
+              <span className="tornasol">Descubrir eventos</span>
             </button>
           </div>
         </section>

@@ -8,6 +8,8 @@ import { addToCalendar, downloadTicketPdf, fechaLarga, hora12, lugarDe } from ".
 import { publicBaseUrl } from "../lib/platform.js";
 import { qrUrlFor } from "./PendingQr.jsx";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
+import { SHARE_PATHS } from "./ui.jsx";
+import { t } from "../lib/i18n.js";
 
 // ─── Ticket electrónico a pantalla completa ─────────────────────────────────
 //
@@ -42,7 +44,7 @@ const I = {
   calendario: ico(<><rect x="3" y="4.5" width="18" height="16" rx="3" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4M12 13v4M10 15h4" /></>, 20),
   ruta: ico(<path d="m3 11 19-8-8 19-2-9-9-2z" />, 20),
   pdf: ico(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5" /></>, 20),
-  compartir: ico(<><path d="M21.5 2.5 10.8 13.2" /><path d="M21.5 2.5 14.8 21.5l-4-8.3-8.3-4z" /></>, 20),
+  compartir: ico(SHARE_PATHS, 20),
   correo: ico(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>, 20),
 };
 
@@ -119,7 +121,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
   // Comparte el enlace de ESTA entrada (/t/:id): quien lo abre ve el QR.
   const compartirTicket = async () => {
     const url = `${publicBaseUrl()}/t/${actual.id}`;
-    const datos = { url, title: `Entrada: ${ev.title || "evento"}`, text: `Mi entrada para ${ev.title || "el evento"}` };
+    const datos = { url, title: t(`Entrada: ${ev.title || "evento"}`), text: t(`Mi entrada para ${ev.title || "el evento"}`) };
     if (navigator.share) {
       try { await navigator.share(datos); return; }
       catch (e) { if (e?.name === "AbortError") return; /* si no se puede, se copia */ }
@@ -144,7 +146,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
         finally { setBusy(""); }
       } },
     { key: "org", icono: I.correo, titulo: "Contactar al organizador", sub: ev.organizerName || ev.hostName || "", visible: Boolean(ev.hostEmail),
-      run: () => { window.location.href = `mailto:${ev.hostEmail}?subject=${encodeURIComponent("Consulta: " + (ev.title || "evento"))}`; } },
+      run: () => { window.location.href = `mailto:${ev.hostEmail}?subject=${encodeURIComponent(t("Consulta:") + " " + (ev.title || t("evento")))}`; } },
   ].filter((o) => o.visible);
 
   const alDesplazar = () => {
@@ -187,7 +189,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
                   <span aria-hidden="true" style={{ position: "absolute", top: -17, left: "50%", marginLeft: -22, width: 44, height: 34, borderRadius: "50%", background: "#0b0b0d" }} />
 
                   <div style={{ padding: "18px 20px 18px", textAlign: "center" }}>
-                    <div style={{ fontSize: 19, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.2 }}>{ev.title || "Evento"}</div>
+                    <div translate="no" style={{ fontSize: 19, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.2 }}>{ev.title || t("Evento")}</div>
                     <div style={{ fontSize: 13.5, color: "#6b7078", marginTop: 4 }}>
                       {items.length > 1 ? `Entrada ${i + 1} de ${items.length}` : (ev.location || ev.city || "Entrada general")}
                     </div>
@@ -230,7 +232,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
         {escritorio && (
           <div style={{ marginBottom: 36 }}>
             <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "rgba(229,238,255,0.56)", marginBottom: 14 }}>{nota || "Tu entrada"}</div>
-            <h2 style={{ fontSize: 42, fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1.08, margin: "0 0 24px", color: "#fff" }}>{ev.title || "Evento"}</h2>
+            <h2 translate="no" style={{ fontSize: 42, fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1.08, margin: "0 0 24px", color: "#fff" }}>{ev.title || t("Evento")}</h2>
             {[
               { k: "f", icono: I.calendario, t: [fechaLarga(ev.startDate || ev.date), cuando].filter(Boolean).join(" · ") },
               { k: "l", icono: I.ruta, t: lugarDe(ev) },

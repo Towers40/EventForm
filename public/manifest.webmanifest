@@ -1,6 +1,6 @@
 {
-  "name": "TapIn — Eventos y entradas con QR",
-  "short_name": "TapIn",
+  "name": "Scan In — Eventos y entradas con QR",
+  "short_name": "Scan In",
   "description": "Crea eventos, gestiona inscritos y haz check-in con QR.",
   "lang": "es-CO",
   "start_url": "/app",
@@ -23,7 +23,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

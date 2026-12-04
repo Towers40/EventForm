@@ -12,7 +12,7 @@ import ShareEventModal from "./components/ShareEventModal.jsx";
 import ConfirmTicket from "./components/ConfirmTicket.jsx";
 import DateTimePicker from "./components/DateTimePicker.jsx";
 import CreateEventForm from "./components/CreateEventForm.jsx";
-import { BRAND_NAME, TapInMark } from "./lib/brand.jsx";
+import { BRAND_NAME, ScanInLogo } from "./lib/brand.jsx";
 import InicioView from "./pages/InicioView.jsx";
 import MisEventosView from "./pages/MisEventosView.jsx";
 import MisTicketsView from "./pages/MisTicketsView.jsx";
@@ -32,11 +32,12 @@ import {
 import { isSoldOut, capacityLabel, getCapacityMax } from "./lib/capacity.js";
 import { publicBaseUrl } from "./lib/platform.js";
 import SlideToCancel from "./components/SlideToCancel.jsx";
-import { IconButton, DataRow, IcoCalendar, IcoPin, EventTintLayer } from "./components/ui.jsx";
+import { IconButton, DataRow, IcoCalendar, IcoPin, EventTintLayer, Glyph, IcoCheck, IcoX, IcoAlert, IcoHourglass, MenuFila, Chevron } from "./components/ui.jsx";
 import { DISCOVER_CATEGORIES } from "./lib/categories.js";
 import { CategoryIcon } from "./lib/categoryIcons.jsx";
 import { eventFontProps, getEventFont, loadEventFont } from "./lib/fonts.js";
 import { eventTint } from "./lib/dominantColor.js";
+import { getLocale } from "./lib/i18n.js";
 import {
   VERDE_PASTEL_BG,
   VERDE_CORPORATIVO,
@@ -114,22 +115,6 @@ const VIS_OPTIONS = [
 
 // Fila de un menú desplegable: baldosa con icono + título + una línea.
 // Los menús se abren EN la página (empujan lo de debajo), sin ventana ni fondo.
-function MenuFila({ icon, label, desc, active, onClick }) {
-  return (
-    <button type="button" role="option" aria-selected={Boolean(active)} onClick={onClick} className="ef-hover-fill"
-      style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, textAlign: "left", padding: "10px 12px", border: "none", borderRadius: 14, background: active ? "rgba(255,255,255,0.1)" : "transparent", color: "#fff", cursor: "pointer" }}>
-      <span style={{ width: 40, height: 40, borderRadius: 12, background: "var(--tf-surface-2)", display: "grid", placeItems: "center", flexShrink: 0 }}>{icon}</span>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{label}</span>
-        {desc && <span style={{ display: "block", fontSize: 13, color: "var(--tf-muted)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{desc}</span>}
-      </span>
-      {active && <svg {...svgBase(18)} strokeWidth={2.4}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
-    </button>
-  );
-}
-function Chevron({ open }) {
-  return <svg {...svgBase(18)} style={{ flexShrink: 0, color: "var(--tf-muted)", transition: "transform .18s", transform: open ? "rotate(180deg)" : "none" }}><path d="m6 9 6 6 6-6" /></svg>;
-}
 
 const DEFAULTS = {
   text: "Nombre completo", email: "Correo electrónico", phone: "Teléfono",
@@ -745,17 +730,15 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
           </button>
           )}
           {/* Logo junto al avatar: solo escritorio (en móvil va centrado). */}
-          <button type="button" className="ef-hover-fill ef-logo-text ef-logo-side" onClick={() => go("inicio")} style={{ background: "none", border: "none", borderRadius: 14, padding: "6px 10px", cursor: "pointer", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 18, letterSpacing: "-0.02em", color: "#ffffff", whiteSpace: "nowrap" }}>
-            <TapInMark size={22} color={VERDE_CORPORATIVO} />
-            <span className="ef-logo-word">{BRAND_NAME}</span>
+          <button type="button" className="ef-hover-fill ef-logo-side" onClick={() => go("inicio")} aria-label="Inicio" style={{ background: "none", border: "none", borderRadius: 14, padding: "4px 8px", cursor: "pointer", alignItems: "center" }}>
+            <ScanInLogo height={38} />
           </button>
         </div>
 
         {/* Logo centrado: solo móvil. Lleva al Inicio. */}
         <button type="button" className="ef-hover-fill ef-logo-center" onClick={() => go("inicio")} aria-label="Inicio"
-          style={{ background: "none", border: "none", borderRadius: 14, padding: "6px 10px", cursor: "pointer", alignItems: "center", gap: 7, fontWeight: 600, fontSize: 18, letterSpacing: "-0.02em", color: "#ffffff", whiteSpace: "nowrap" }}>
-          <TapInMark size={22} color={VERDE_CORPORATIVO} />
-          <span>{BRAND_NAME}</span>
+          style={{ background: "none", border: "none", borderRadius: 14, padding: "4px 8px", cursor: "pointer", alignItems: "center" }}>
+          <ScanInLogo height={40} />
         </button>
 
         {/* Centro: navegación principal (solo escritorio — en móvil la cubre la barra inferior + acciones por página) */}
@@ -902,7 +885,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
 
       {view !== "create_wizard" && (
         <footer className="ef-footer" style={{ background: "transparent", borderTop: "1px solid rgba(255,255,255,0.07)", padding: 20, textAlign: "center", fontSize: 12, color: "rgba(229,238,255,0.3)", marginTop: 48, paddingBottom: 110 }}>
-          {BRAND_NAME} Colombia © 2026
+          {BRAND_NAME} © 2026
           {/* Versión del build. Si aquí pone "preview", estás en una URL
               congelada en un commit viejo y no verás los últimos cambios. */}
           <span style={{ display: "block", marginTop: 6, fontSize: 10.5, letterSpacing: "0.04em", color: __BUILD_ENV__ === "production" ? "rgba(229,238,255,0.22)" : "#fbbf24" }}>
@@ -1135,7 +1118,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
   };
   // Resumen de fecha y lugar para la fila plegada.
   const resumenConfig = [
-    draft.startDate ? new Date(draft.startDate + "T12:00:00").toLocaleDateString("es-CO", { day: "numeric", month: "short" }) + (draft.startTime ? ` · ${draft.startTime}` : "") : "",
+    draft.startDate ? new Date(draft.startDate + "T12:00:00").toLocaleDateString(getLocale(), { day: "numeric", month: "short" }) + (draft.startTime ? ` · ${draft.startTime}` : "") : "",
     draft.location || draft.address || draft.city || "",
   ].filter(Boolean).join(" · ") || "Fecha, lugar e instrucciones de llegada";
   const visActual = VIS_OPTIONS.find((o) => o.value === (draft.visibility || "public")) || VIS_OPTIONS[0];
@@ -1813,10 +1796,10 @@ function Validate({ event, scopeLabel, code, setCode, result, onCheck, onScan, o
               marginBottom: 16,
             }}
           >
-            {ok && "✓ CHECK-IN EXITOSO — ACCESO CONCEDIDO"}
-            {result.s === "used" && "⚠️ BOLETO YA UTILIZADO — ACCESO DENEGADO"}
-            {pending && "⏳ SUJETO A APROBACIÓN — ACCESO DENEGADO"}
-            {result.s === "nf" && "✕ BOLETO NO ENCONTRADO"}
+            {ok && <><Glyph icon={IcoCheck} stroke={3} />CHECK-IN EXITOSO — ACCESO CONCEDIDO</>}
+            {result.s === "used" && <><Glyph icon={IcoAlert} stroke={2.6} />BOLETO YA UTILIZADO — ACCESO DENEGADO</>}
+            {pending && <><Glyph icon={IcoHourglass} stroke={2.6} />SUJETO A APROBACIÓN — ACCESO DENEGADO</>}
+            {result.s === "nf" && <><Glyph icon={IcoX} stroke={3} />BOLETO NO ENCONTRADO</>}
           </div>
           {pending && (
             <p style={{ fontSize: 13, color: "rgba(229,238,255,0.7)", margin: "-6px 0 16px", lineHeight: 1.5 }}>
@@ -1827,7 +1810,7 @@ function Validate({ event, scopeLabel, code, setCode, result, onCheck, onScan, o
 
           {result.participant && result.s !== "nf" && (
             <div style={{ textAlign: "left", border: `1.5px solid ${cardBorder}`, borderRadius: 14, padding: 16, marginBottom: 16, background: cardBg, color: "#ffffff" }}>
-              <div style={{ fontWeight: 900, fontSize: 18, marginBottom: 8, color: "#fff" }}>{result.participant.name}</div>
+              <div translate="no" style={{ fontWeight: 900, fontSize: 18, marginBottom: 8, color: "#fff" }}>{result.participant.name}</div>
               {result.event && (
                 <p style={{ fontSize: 13, color: "rgba(229,238,255,0.85)", margin: "0 0 12px" }}>
                   Evento: <strong style={{ color: "#fff" }}>{result.event.title}</strong>
@@ -1841,12 +1824,12 @@ function Validate({ event, scopeLabel, code, setCode, result, onCheck, onScan, o
               <div style={{ fontSize: 12, fontFamily: "monospace", marginTop: 12, color: "rgba(229,238,255,0.6)" }}>{result.ticketId}</div>
               {result.s === "used" && result.reg?.checkedInAt && (
                 <p style={{ fontSize: 12, marginTop: 8, color: "rgba(229,238,255,0.7)" }}>
-                  Primer ingreso: {new Date(result.reg.checkedInAt).toLocaleString("es-MX")}
+                  Primer ingreso: {new Date(result.reg.checkedInAt).toLocaleString(getLocale())}
                 </p>
               )}
               {ok && result.checkedInAt && (
                 <p style={{ fontSize: 12, marginTop: 8, color: "#6ee7b7", fontWeight: 700 }}>
-                  Registrado: {new Date(result.checkedInAt).toLocaleString("es-MX")}
+                  Registrado: {new Date(result.checkedInAt).toLocaleString(getLocale())}
                 </p>
               )}
             </div>

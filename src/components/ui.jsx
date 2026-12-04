@@ -47,10 +47,65 @@ const svg = (d, extra) => (
 export const IcoBack   = () => svg(<path d="M19 12H5M12 19l-7-7 7-7" />);
 export const IcoHome   = () => svg(<><path d="M3 9.5 12 3l9 6.5" /><path d="M5 10v10h14V10" /><path d="M9 20v-6h6v6" /></>);
 export const IcoPlus   = () => svg(<><path d="M12 5v14" /><path d="M5 12h14" /></>);
-// Compartir = avión de papel (enviar), en toda la app.
-export const IcoShare  = () => svg(<><path d="M21.5 2.5 10.8 13.2" /><path d="M21.5 2.5 14.8 21.5l-4-8.3-8.3-4z" /></>);
+// Compartir = flecha hacia arriba saliendo de una bandeja curva, en toda la
+// app (antes era un avión de papel). Quien dibuje su propio <svg> usa
+// SHARE_PATHS para que el gesto sea idéntico en todas partes.
+export const SHARE_PATHS = (
+  <><path d="M12 3v12" /><path d="m7.5 7.5 4.5-4.5 4.5 4.5" /><path d="M4.5 12.5V15a6 6 0 0 0 6 6h3a6 6 0 0 0 6-6v-2.5" /></>
+);
+export const IcoShare  = () => svg(SHARE_PATHS);
 export const IcoMail   = () => svg(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>);
 export const IcoRoute  = () => svg(<><path d="m3 11 19-8-8 19-2-9-9-2z" /></>);
+// ── Iconos de estado ────────────────────────────────────────────────────────
+// En la app NO hay emojis (cambian según el teléfono y se ven de juguete): todo
+// símbolo es un dibujo de trazo, que hereda el color del texto (currentColor).
+// `Glyph` los alinea con la línea de texto cuando van dentro de una frase.
+const trazo = (d, { size = 18, stroke = 2, style } = {}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+       style={{ display: "inline-block", flexShrink: 0, ...style }}>{d}</svg>
+);
+export const IcoSearch    = (p) => trazo(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></>, p);
+export const IcoAlert     = (p) => trazo(<><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4" /><path d="M12 17h.01" /></>, p);
+export const IcoHourglass = (p) => trazo(<><path d="M5 22h14" /><path d="M5 2h14" /><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22" /><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2" /></>, p);
+export const IcoCheck     = (p) => trazo(<path d="M20 6 9 17l-5-5" />, p);
+export const IcoX         = (p) => trazo(<><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>, p);
+export const IcoCheckCircle = (p) => trazo(<><circle cx="12" cy="12" r="10" /><path d="m8 12.5 2.8 2.8L16 9.8" /></>, p);
+export const IcoMailbox   = (p) => trazo(<><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7.5 8.5 6 8.5-6" /></>, p);
+export const IcoMove      = (p) => trazo(<><path d="m5 9-3 3 3 3" /><path d="m9 5 3-3 3 3" /><path d="m15 19-3 3-3-3" /><path d="m19 9 3 3-3 3" /><path d="M2 12h20" /><path d="M12 2v20" /></>, p);
+export const IcoParty     = (p) => trazo(<><path d="M5.8 11.3 2 22l10.7-3.8" /><path d="M4 3h.01" /><path d="M22 8h.01" /><path d="M15 2h.01" /><path d="M22 20h.01" /><path d="m22 2-2.2.8a2.9 2.9 0 0 0-2 3.1c.1.9-.6 1.6-1.4 1.6H16c-.9 0-1.6.6-1.8 1.4L14 10" /><path d="m22 13-.8-.3c-.9-.3-1.8.2-2 1.1-.1.7-.7 1.2-1.4 1.2H17" /><path d="m11 2 .3.8c.3.9-.2 1.8-1.1 2-.7.1-1.2.7-1.2 1.4V7" /><path d="M11 13c1.9 1.9 2.8 4.2 2 5-.8.8-3.1-.1-5-2-1.9-1.9-2.8-4.2-2-5 .8-.8 3.1.1 5 2z" /></>, p);
+
+// ── Menú desplegable en la página ───────────────────────────────────────────
+// Los menús se abren EN la página (empujan el contenido), sin ventana ni fondo.
+// Una fila = icono en baldosa + título + línea opcional. `role` "option" para
+// listas de elección (con `active`) y "menuitem" para menús de acciones.
+// `tone="danger"` tiñe de rojo la acción destructiva.
+export function MenuFila({ icon, label, desc, active, onClick, role = "option", tone }) {
+  const peligro = tone === "danger";
+  return (
+    <button type="button" role={role} {...(role === "option" ? { "aria-selected": Boolean(active) } : {})} onClick={onClick} className="ef-hover-fill"
+      style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, textAlign: "left", padding: "10px 12px", border: "none", borderRadius: 14, background: active ? "rgba(255,255,255,0.1)" : "transparent", color: peligro ? "#fca5a5" : "#fff", cursor: "pointer" }}>
+      <span style={{ width: 40, height: 40, borderRadius: 12, background: peligro ? "rgba(220,38,38,0.16)" : "var(--tf-surface-2)", display: "grid", placeItems: "center", flexShrink: 0 }}>{icon}</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 15.5, fontWeight: 500, letterSpacing: "-0.01em" }}>{label}</span>
+        {desc && <span style={{ display: "block", fontSize: 13, color: "var(--tf-muted)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{desc}</span>}
+      </span>
+      {active && <IcoCheck size={18} stroke={2.4} />}
+    </button>
+  );
+}
+export function Chevron({ open }) {
+  return (
+    <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+      style={{ flexShrink: 0, color: "var(--tf-muted)", transition: "transform .18s", transform: open ? "rotate(180deg)" : "none" }}><path d="m6 9 6 6 6-6" /></svg>
+  );
+}
+
+/** Icono en línea con el texto (avisos, estados): mismo alto que la letra. */
+export function Glyph({ icon: Icon, size = "1.05em", stroke = 2.2, gap = "0.4em", style }) {
+  return <Icon size={size} stroke={stroke} style={{ verticalAlign: "-0.16em", marginRight: gap, ...style }} />;
+}
+
 export const IcoQr     = () => svg(<><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3M21 21v.01M21 14v.01M14 21v.01" /></>);
 // ── Iconos de fila (fecha, lugar) ───────────────────────────────────────────
 // Comparten tamaño y grosor de trazo para que las filas de datos se vean
@@ -186,7 +241,7 @@ export function EventCover({ src, alt, ratio = "1 / 1", radius = COVER_RADIUS, p
         {src
           // Con el encuadre (posición + zoom) que eligió el organizador.
           ? <img src={src} alt={alt || ""} style={coverImgStyle(pos, zoom)} />
-          : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 54, opacity: 0.5 }}>🎉</div>}
+          : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(229,238,255,0.5)" }}><IcoParty size={54} stroke={1.5} /></div>}
         {children}
       </div>
     </div>

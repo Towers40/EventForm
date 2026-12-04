@@ -6,10 +6,11 @@ import { uploadImage } from "../lib/upload.js";
 import { dominantColorFromFile, dominantColorFromUrl, eventTint } from "../lib/dominantColor.js";
 import { EVENT_FONTS, DEFAULT_FONT_ID, getEventFont, loadAllEventFonts, loadEventFont, eventFontProps } from "../lib/fonts.js";
 import { resolveLimit, hoursFor, minutesFor, clampToLimit, MINUTE_VALUES } from "../lib/datetime.js";
-import { IconButton, IcoBack, EventTintLayer } from "./ui.jsx";
+import { IconButton, IcoBack, EventTintLayer, Glyph, IcoMove } from "./ui.jsx";
 import AiSuggestPanel from "./AiSuggestPanel.jsx";
 import { useAiSuggestion } from "../lib/useAiSuggestion.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { getLocale, mes, dia } from "../lib/i18n.js";
 
 // ── Tokens ──────────────────────────────────────────────────────────────────
 // Superficies sólidas sin borde (sistema TapIn, ver src/lib/ds.jsx).
@@ -28,7 +29,7 @@ function fmtDate(dateStr) {
   if (!dateStr) return null;
   const [y, m, d] = dateStr.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
-  return `${DAYS_ES[dt.getDay()]}, ${d} ${MONTHS_ES[m - 1]}`;
+  return `${dia(dt.getDay(), "short", DAYS_ES)}, ${d} ${mes(m - 1, "short", MONTHS_ES)}`;
 }
 function fmtDateTime(dateStr, timeStr) {
   const base = fmtDate(dateStr);
@@ -130,7 +131,7 @@ function WheelPanel({ date, time, minDate, minTime, onChange, onClose }) {
 
   const monthStart = (min && sy === min[0]) ? min[1] : 1;
   const months = [];
-  for (let m = monthStart; m <= 12; m++) months.push({ value: m, label: MONTHS_ES[m - 1] });
+  for (let m = monthStart; m <= 12; m++) months.push({ value: m, label: mes(m - 1, "short", MONTHS_ES) });
 
   const dayStart = (min && sy === min[0] && sm === min[1]) ? min[2] : 1;
   const days = [];
@@ -264,12 +265,12 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
 
   const locLabel  = draft.location && draft.address && !draft.address.startsWith(draft.location) ? `${draft.location} · ${draft.address}` : (draft.address || draft.location || "");
   const capVal    = draft.capacityNum;
-  const capLabel  = (capVal && Number(capVal) > 0) ? `${Number(capVal).toLocaleString("es-CO")} personas` : "Ilimitada";
+  const capLabel  = (capVal && Number(capVal) > 0) ? `${Number(capVal).toLocaleString(getLocale())} personas` : "Ilimitada";
   // El servidor y el paso siguiente (Builder) leen `isPaid`; este formulario
   // usaba solo `priceType`, y un precio puesto aquí se publicaba como gratis.
   // Se mantienen los dos en sincronía.
   const priceVal  = (draft.priceType === "paid" || draft.isPaid) && Number(draft.price) > 0 ? Number(draft.price) : 0;
-  const priceLabel = priceVal > 0 ? `$${priceVal.toLocaleString("es-CO")} COP` : "Gratis";
+  const priceLabel = priceVal > 0 ? `$${priceVal.toLocaleString(getLocale())} COP` : "Gratis";
   const visLabel  = draft.visibility === "private" ? "Privado" : "Público";
   const fuente    = getEventFont(draft.fontId || DEFAULT_FONT_ID);
   const tinte     = eventTint(draft.themeColor);
@@ -533,7 +534,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                     <div style={{ position: "absolute", bottom: 58, left: "50%", transform: "translateX(-50%)", background: "rgba(0,0,0,0.55)", backdropFilter: "blur(4px)", borderRadius: 22, padding: "6px 13px", fontSize: 12, color: "rgba(255,255,255,0.85)", pointerEvents: "none", whiteSpace: "nowrap" }}>
                       {tactil && !ajustando
                         ? "Toca la foto para encuadrarla"
-                        : <>✥ Arrastra para mover{maxZoom > 1.05 ? " · pellizca para acercar" : ""}</>}
+                        : <><Glyph icon={IcoMove} gap="0.35em" />Arrastra para mover{maxZoom > 1.05 ? " · pellizca para acercar" : ""}</>}
                     </div>
                   )}
                   {ajustando && (
@@ -694,7 +695,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 <div style={{ width: 18, flexShrink: 0, display: "flex", justifyContent: "center" }}>
                   <div style={{ width: 8, height: 8, borderRadius: "50%", background: startLabel ? TEXT : SUB }} />
                 </div>
-                <span style={{ flex: 1, fontSize: 14, color: SUB }}>Inicio</span>
+                <span data-i18n="evento" style={{ flex: 1, fontSize: 14, color: SUB }}>Inicio</span>
                 <span style={{ fontSize: 15, color: startLabel ? TEXT : SUB, fontWeight: startLabel ? 600 : 400 }}>{startLabel || "Seleccionar fecha"}</span>
               </div>
             </button>
@@ -705,7 +706,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 <div style={{ width: 18, flexShrink: 0, display: "flex", justifyContent: "center" }}>
                   <div style={{ width: 8, height: 8, borderRadius: "50%", border: `2px solid ${endLabel ? TEXT : SUB}`, background: "transparent" }} />
                 </div>
-                <span style={{ flex: 1, fontSize: 14, color: SUB }}>Fin</span>
+                <span data-i18n="evento" style={{ flex: 1, fontSize: 14, color: SUB }}>Fin</span>
                 <span style={{ fontSize: 15, color: endLabel ? TEXT : SUB, fontWeight: endLabel ? 600 : 400 }}>{endLabel || "Seleccionar fecha"}</span>
               </div>
             </button>

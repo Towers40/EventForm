@@ -50,6 +50,8 @@ export const api = {
   registerHost: (email, password, name) =>
     request("/api/auth/register", { method: "POST", body: JSON.stringify({ email, password, name }) }),
   me: (token) => request("/api/auth/me", {}, token),
+  // País de la IP (cabecera de Vercel) para elegir idioma. Ver src/lib/i18n.js.
+  geo: () => request("/api/geo"),
   myTickets: (token) => request("/api/auth/my-tickets", {}, token),
   events: (token) => request("/api/events", {}, token),
   saveEvent: (token, event) =>

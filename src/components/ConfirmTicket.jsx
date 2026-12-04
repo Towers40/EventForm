@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import LocationMap from "./LocationMap.jsx";
 import SlideToCancel from "./SlideToCancel.jsx";
 import TicketCarousel from "./TicketCarousel.jsx";
-import { IconButton, IcoBack, EventCover, EventTintLayer } from "./ui.jsx";
+import { IconButton, IcoBack, EventCover, EventTintLayer, Glyph, IcoHourglass } from "./ui.jsx";
 import { eventTint } from "../lib/dominantColor.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { loadEventFont, eventFontProps } from "../lib/fonts.js";
@@ -41,11 +41,11 @@ export default function ConfirmTicket({ ev, reg, regs, onDone, standalone, tintC
         <div style={{ fontSize: 11, fontWeight: 800, color: approved ? "#6ee7b7" : "#fbbf24", letterSpacing: 2, marginBottom: 6 }}>
           {approved
             ? (varias ? `✓ ${tickets.length} ENTRADAS CONFIRMADAS` : "✓ INSCRIPCIÓN CONFIRMADA")
-            : "⏳ SUJETO A APROBACIÓN"}
+            : <><Glyph icon={IcoHourglass} gap="0.35em" />SUJETO A APROBACIÓN</>}
         </div>
         {/* El nombre del evento conserva su letra; el resto de la entrada
             (QR, instrucciones, acciones) es de la app. */}
-        <h2 {...eventFontProps(ev?.fontId, {
+        <h2 translate="no" {...eventFontProps(ev?.fontId, {
           extraStyle: { fontSize: 22, fontWeight: 500, color: "#ffffff", margin: 0 },
         })}>{ev.title}</h2>
         {varias && (

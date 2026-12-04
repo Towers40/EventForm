@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import TicketWallet from "../components/TicketWallet.jsx";
 import "../styles/typeform.css";
 import { coverImgStyle } from "../lib/images.js";
+import { mes, dia } from "../lib/i18n.js";
 
 const DAYS_ES   = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const MONTHS_ES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -14,7 +15,7 @@ function fmt(dateStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
   if (!y) return "Fecha por confirmar";
   const dt = new Date(y, m - 1, d);
-  return `${DAYS_ES[dt.getDay()]}, ${d} ${MONTHS_ES[m - 1]} ${y}`;
+  return `${dia(dt.getDay(), "short", DAYS_ES)}, ${d} ${mes(m - 1, "short", MONTHS_ES)} ${y}`;
 }
 
 function isPast(ev) {
