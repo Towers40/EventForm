@@ -50,8 +50,9 @@ export const IcoPlus   = () => svg(<><path d="M12 5v14" /><path d="M5 12h14" /><
 // Compartir = flecha hacia arriba saliendo de una bandeja curva, en toda la
 // app (antes era un avión de papel). Quien dibuje su propio <svg> usa
 // SHARE_PATHS para que el gesto sea idéntico en todas partes.
+// Bandeja ancha y baja con esquinas suaves; la flecha no llega a tocarla.
 export const SHARE_PATHS = (
-  <><path d="M12 3v12" /><path d="m7.5 7.5 4.5-4.5 4.5 4.5" /><path d="M4.5 12.5V15a6 6 0 0 0 6 6h3a6 6 0 0 0 6-6v-2.5" /></>
+  <><path d="M12 3.5v10" /><path d="m7.5 8 4.5-4.5L16.5 8" /><path d="M4 14v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3" /></>
 );
 export const IcoShare  = () => svg(SHARE_PATHS);
 export const IcoMail   = () => svg(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>);
