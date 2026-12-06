@@ -19,7 +19,7 @@ export const EVENT_FONTS = [
     tagline: "La de siempre",
     note: "Neutra y clarísima. La que usa toda la app.",
     family: "'Onest', system-ui, -apple-system, sans-serif",
-    google: null,                 // ya viene cargada en index.html
+    google: null,                 // alojada en el sitio (public/fonts/onest, src/index.css)
     headingWeight: 600,
     headingSpacing: "-0.02em",
     headingScale: 1,

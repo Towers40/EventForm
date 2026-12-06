@@ -126,7 +126,10 @@ function QuickRegister({ event, campos, valores, cantidad, setCantidad, busy, er
         Editar mis datos
       </button>
       <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--tf-faint)", textAlign: "center", lineHeight: 1.5 }}>
-        Al confirmar aceptas la <a href="/privacidad" style={{ color: "var(--tf-muted)" }}>política de privacidad</a> y que el organizador reciba estos datos.
+        {/* Aviso de privacidad: el organizador es el Responsable; Scan In, el Encargado. */}
+        Al confirmar autorizas a <span translate="no">{event.organizerName || event.hostName || "el organizador"}</span> (responsable) a
+        tratar estos datos para tu inscripción, y a Scan In a procesarlos como encargado, según
+        la <a href="/privacidad" style={{ color: "var(--tf-muted)" }}>política de privacidad</a>.
         {event.requireApproval && " El organizador debe aprobar tu solicitud."}
       </p>
     </div>

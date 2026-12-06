@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import QRCode from "qrcode";
 
 const {
   SMTP_HOST,
@@ -109,20 +110,15 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
     : event.startDate || "Fecha por confirmar";
   const loc = [event.city, event.location || event.address].filter(Boolean).join(" — ") || "Lugar por confirmar";
 
-  const qrRemote = (id) => `https://api.qrserver.com/v1/create-qr-code/?size=480x480&data=${encodeURIComponent(id)}&bgcolor=ffffff&color=000000&margin=16&qzone=2`;
-
-  // Cada QR se incrusta como adjunto inline (cid) para que no salga "en blanco"
-  // ni dependa de cargar una imagen externa. Si falla, usa la URL remota.
+  // Cada QR se genera AQUÍ (PNG, misma librería que la app) y va incrustado
+  // como adjunto inline (cid): el código de la entrada no sale a ningún
+  // servicio externo y el correo no depende de cargar imágenes remotas.
   const attachments = [];
   const srcs = await Promise.all(ids.map(async (id, i) => {
-    try {
-      const r = await fetch(qrRemote(id), { signal: AbortSignal.timeout(5000) });
-      if (!r.ok) return qrRemote(id);
-      const buf = Buffer.from(await r.arrayBuffer());
-      const cid = `qrticket${i}`;
-      attachments.push({ filename: `entrada-${i + 1}-qr.png`, content: buf, cid, contentType: "image/png" });
-      return `cid:${cid}`;
-    } catch { return qrRemote(id); }
+    const buf = await QRCode.toBuffer(String(id), { errorCorrectionLevel: "M", margin: 2, width: 480, color: { dark: "#000000", light: "#ffffff" } });
+    const cid = `qrticket${i}`;
+    attachments.push({ filename: `entrada-${i + 1}-qr.png`, content: buf, cid, contentType: "image/png" });
+    return `cid:${cid}`;
   }));
 
   const bloques = ids.map((id, i) => `

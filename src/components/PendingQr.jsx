@@ -5,8 +5,13 @@
 // anfitrión no apruebe, el código se pinta difuminado y con el aviso encima;
 // en cuanto aprueba, `approved` llega en true y el mismo QR se ve nítido.
 
-export function qrUrlFor(id, size = 260) {
-  return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(id)}&bgcolor=ffffff&color=000000&margin=12&qzone=2`;
+import { qrDataUrl } from "../lib/qr.js";
+
+// Imagen del QR (SVG generado en el dispositivo, ver src/lib/qr.js). El tamaño
+// ya no importa: es vectorial; se mantiene el parámetro por compatibilidad.
+// eslint-disable-next-line no-unused-vars
+export function qrUrlFor(id, size) {
+  return qrDataUrl(id);
 }
 
 export default function PendingQr({ id, size = 220, approved = true, style }) {

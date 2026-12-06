@@ -155,6 +155,8 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  // Responsable de los datos de inscripción (Ley 1581): el organizador.
+  const organizador = event?.organizerName || event?.hostName || "el organizador";
 
   // La descarga de la tipografía va en un efecto (toca el <head>, no puede
   // pasar durante el render). Es idempotente: si ya se cargó en la página del
@@ -316,8 +318,13 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
                 onChange={(e) => setField(CONSENT_PRIVACY_ID, e.target.checked)}
                 style={{ width: 18, height: 18, marginTop: 1, accentColor: "#34d399", flexShrink: 0 }}
               />
+              {/* Aviso de privacidad (Decreto 1377 de 2013, art. 15): quién es
+                  el Responsable (el organizador), para qué, quién trata los datos
+                  por su cuenta (Scan In, Encargado) y dónde está la política. */}
               <span style={{ fontSize: 13, color: "#8fa3b1", lineHeight: 1.5 }}>
-                Acepto la{" "}
+                Autorizo a <strong translate="no" style={{ color: "#fff", fontWeight: 600 }}>{organizador}</strong> (responsable) a
+                tratar mis datos para gestionar mi inscripción y el ingreso al evento, y a Scan In a
+                procesarlos como encargado, según la{" "}
                 <a href="/privacidad" target="_blank" rel="noopener noreferrer" style={{ color: "#34d399" }}>
                   política de privacidad y tratamiento de datos
                 </a>{" "}
@@ -332,9 +339,12 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
                 style={{ width: 18, height: 18, marginTop: 1, accentColor: "#34d399", flexShrink: 0 }}
               />
               <span style={{ fontSize: 13, color: "#8fa3b1", lineHeight: 1.5 }}>
-                Autorizo recibir información, promociones y novedades sobre eventos (opcional).
+                Autorizo a <span translate="no">{organizador}</span> a enviarme información y promociones de sus eventos (opcional).
               </span>
             </label>
+            <p style={{ fontSize: 12, color: "rgba(229,238,255,0.45)", lineHeight: 1.5, margin: "12px 0 0" }}>
+              Puedes conocer, actualizar, rectificar o suprimir tus datos y revocar esta autorización en cualquier momento.
+            </p>
             {errors[CONSENT_PRIVACY_ID] && (
               <p style={{ color: "#f87171", fontSize: 12, marginTop: 10, fontWeight: 600 }}>
                 <Glyph icon={IcoAlert} />{errors[CONSENT_PRIVACY_ID]}

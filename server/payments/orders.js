@@ -2,6 +2,7 @@ import { db, parseEvent } from "../db.js";
 import { capacityMaxOf } from "../capacity.js";
 import { computeOrder, computeRefund } from "./pricing.js";
 import { getPaymentProvider, PAYMENT_STATUS, REG_PAYMENT, HOLD_MINUTES, PaymentError } from "./index.js";
+import { LEGAL_VERSION } from "../../shared/legal.js";
 
 const uid = () => Math.random().toString(36).slice(2, 12).toUpperCase();
 const now = () => Date.now();
@@ -103,11 +104,11 @@ export async function createOrder({ event, form, quantity, consentPrivacy, conse
     await db.execute({
       sql: `INSERT INTO registrations
         (id, event_id, ticket_id, payload, used, checked_in_at, consent_privacy, consent_marketing,
-         created_at, email, approved, order_id, payment_status)
-        VALUES (?,?,?,?,0,NULL,?,?,?,?,?,?,?)`,
+         created_at, email, approved, order_id, payment_status, policy_version)
+        VALUES (?,?,?,?,0,NULL,?,?,?,?,?,?,?,?)`,
       args: ["R" + uid(), event.id, tid, JSON.stringify(form || {}),
         consentPrivacy ? 1 : 0, consentMarketing ? 1 : 0, now(), buyerEmail || null,
-        approved, orderId, REG_PAYMENT.PENDING],
+        approved, orderId, REG_PAYMENT.PENDING, LEGAL_VERSION],
     });
   }
 

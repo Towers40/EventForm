@@ -1,7 +1,7 @@
 // Exportar una entrada: evento de calendario (.ics / Google) y PDF.
 // Sin dependencias: el PDF es una sola página con la entrada dibujada en un
 // canvas e incrustada como JPEG (lo que el formato PDF admite tal cual).
-import { qrUrlFor } from "../components/PendingQr.jsx";
+import { drawQr } from "./qr.js";
 import { mes, dia, t } from "./i18n.js";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -102,12 +102,10 @@ export async function downloadTicketPdf(ev, ticketId, { indice = 1, total = 1 } 
   const x = c.getContext("2d");
   x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
 
-  const [portada, qr, logo] = await Promise.all([
+  const [portada, logo] = await Promise.all([
     String(ev.headerImage || "").startsWith("http") ? cargar(ev.headerImage) : null,
-    cargar(qrUrlFor(ticketId, 700)),
     cargar("/brand/scanin-logo.png"),
   ]);
-  if (!qr) throw new Error("No se pudo generar el QR. Revisa tu conexión e inténtalo de nuevo.");
 
   // Portada (recorte "cover" con el encuadre del organizador).
   const AH = 520;
@@ -135,9 +133,8 @@ export async function downloadTicketPdf(ev, ticketId, { indice = 1, total = 1 } 
   if (lugar) { for (const l of partir(x, lugar, W - 200, 2)) { x.fillText(l, W / 2, y + 6); y += 46; } }
 
   const Q = 560, qy = Math.max(y + 40, 900);
-  x.imageSmoothingEnabled = false;
-  x.drawImage(qr, (W - Q) / 2, qy, Q, Q);
-  x.imageSmoothingEnabled = true;
+  // El QR se dibuja aquí mismo (src/lib/qr.js): no hace falta red.
+  drawQr(x, ticketId, (W - Q) / 2, qy, Q);
   x.fillStyle = "#0b0b0d"; x.font = `600 34px ui-monospace, Menlo, monospace`;
   x.fillText(ticketId, W / 2, qy + Q + 56);
   x.fillStyle = "#5b606b"; x.font = `400 30px ${F}`;

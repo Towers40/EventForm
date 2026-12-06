@@ -12,6 +12,7 @@ import { dominantColorFromFile } from "../lib/dominantColor.js";
 import DateTimePicker from "./DateTimePicker.jsx";
 import PosterMarquee from "./PosterMarquee.jsx";
 import CreateEventForm from "./CreateEventForm.jsx";
+import LegalLinks from "../legal/LegalLinks.jsx";
 
 // Longitud del código de verificación (debe coincidir con el servidor).
 const CODE_LEN = 6;
@@ -328,6 +329,7 @@ export default function OnboardingFlow({ onDraftReady }) {
   const [acEmail, setAcEmail] = useState("");
   const [acPassword, setAcPassword] = useState("");
   const [acErr, setAcErr] = useState("");
+  const [acTerms, setAcTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   const [digits, setDigits] = useState(() => Array(CODE_LEN).fill(""));
@@ -426,6 +428,7 @@ export default function OnboardingFlow({ onDraftReady }) {
     if (pwErr) { setAcErr(pwErr); return; }
     if (!acName.trim()) { setAcErr("Escribe tu nombre."); return; }
     if (!acEmail.trim()) { setAcErr("Escribe tu correo."); return; }
+    if (!acTerms) { setAcErr("Debes aceptar los Términos y la Política de privacidad."); return; }
     setAcErr("");
     setBusy(true);
 
@@ -436,7 +439,7 @@ export default function OnboardingFlow({ onDraftReady }) {
     else localStorage.removeItem("ef_pending_draft");
 
     try {
-      const result = await register(acEmail.trim(), acPassword, acName.trim());
+      const result = await register(acEmail.trim(), acPassword, acName.trim(), acTerms);
 
       if (result?.pending) {
         // Email de verificación enviado
@@ -612,6 +615,7 @@ export default function OnboardingFlow({ onDraftReady }) {
                 <span className="tornasol">Descubrir eventos</span>
               </button>
             </div>
+            <LegalLinks style={{ marginTop: 26, textShadow: "0 1px 8px rgba(0,0,0,0.8)" }} />
           </div>
         )}
 
@@ -869,6 +873,20 @@ export default function OnboardingFlow({ onDraftReady }) {
               placeholder="Mínimo 8 caracteres, una mayúscula"
             />
             <PasswordStrength password={acPassword} />
+
+            {/* Aceptación de Términos y Política (prueba del consentimiento: el
+                servidor guarda fecha y versión). Como organizador, aquí acepta
+                ser Responsable de los datos de sus asistentes y que Scan In los
+                trate como Encargado. */}
+            <label style={{ display: "flex", gap: 12, alignItems: "flex-start", marginTop: 26, cursor: "pointer", textAlign: "left" }}>
+              <input type="checkbox" checked={acTerms} onChange={(e) => { setAcTerms(e.target.checked); setAcErr(""); }}
+                style={{ width: 20, height: 20, marginTop: 1, accentColor: "#34d399", flexShrink: 0 }} />
+              <span style={{ fontSize: 14, color: "var(--tf-muted)", lineHeight: 1.5 }}>
+                Acepto los <a href="/terminos" target="_blank" rel="noopener noreferrer" style={{ color: "#fff" }}>Términos y condiciones</a> y
+                la <a href="/privacidad" target="_blank" rel="noopener noreferrer" style={{ color: "#fff" }}>Política de privacidad</a>.
+                Como organizador soy responsable de los datos de mis asistentes.
+              </span>
+            </label>
 
             {acErr && (
               <p style={{ color: "#f87171", fontWeight: 700, marginTop: 14, fontSize: 14, lineHeight: 1.4 }}>

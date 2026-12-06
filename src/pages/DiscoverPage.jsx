@@ -6,6 +6,7 @@ import { CAT_ICONS, CategoryIcon, CalendarIcon } from "../lib/categoryIcons.jsx"
 import EventCard from "../components/EventCard.jsx";
 import { IcoAlert, IcoSearch } from "../components/ui.jsx";
 import CategoryCarousel from "../components/CategoryCarousel.jsx";
+import LegalLinks from "../legal/LegalLinks.jsx";
 
 const chipStyle = (activo) => ({
   flexShrink: 0, whiteSpace: "nowrap", cursor: "pointer",
@@ -342,6 +343,7 @@ export default function DiscoverPage({ embedded = false }) {
             <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
             {CONTACT_EMAIL}
           </a>
+          <LegalLinks style={{ marginTop: 22 }} />
         </section>
       </div>
 

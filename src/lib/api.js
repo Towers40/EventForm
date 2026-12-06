@@ -47,8 +47,18 @@ export const apiEnabled = Boolean(API) || import.meta.env.PROD || import.meta.en
 export const api = {
   login: (email, password) =>
     request("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  registerHost: (email, password, name) =>
-    request("/api/auth/register", { method: "POST", body: JSON.stringify({ email, password, name }) }),
+  registerHost: (email, password, name, acceptTerms) =>
+    request("/api/auth/register", { method: "POST", body: JSON.stringify({ email, password, name, acceptTerms }) }),
+  // Aceptar la versión vigente de Términos y Política (cuentas anteriores).
+  acceptTerms: (token, version) =>
+    request("/api/auth/accept-terms", { method: "POST", body: JSON.stringify({ version }) }, token),
+  // Administración (solo el dueño de la plataforma). Cada consulta de
+  // inscritos queda registrada en el servidor (trazabilidad).
+  adminEvents: (token, q = "") => request(`/api/admin/events${q ? `?q=${encodeURIComponent(q)}` : ""}`, {}, token),
+  adminEvent: (token, id) => request(`/api/admin/events/${encodeURIComponent(id)}`, {}, token),
+  adminAuditLog: (token) => request("/api/admin/audit", {}, token),
+  adminAudit: (token, action, eventId) =>
+    request("/api/admin/audit", { method: "POST", body: JSON.stringify({ action, eventId }) }, token),
   me: (token) => request("/api/auth/me", {}, token),
   // País de la IP (cabecera de Vercel) para elegir idioma. Ver src/lib/i18n.js.
   geo: () => request("/api/geo"),

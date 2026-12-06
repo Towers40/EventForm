@@ -8,6 +8,7 @@ import { uploadToCloudinary, isDataUrl, cloudinaryEnabled } from "./cloudinary.j
 import { migrateBase64Avatars } from "./avatarMigration.js";
 import { migrateBase64EventImages } from "./eventImageMigration.js";
 import { extractProfile, sanitizeProfile } from "../shared/profileFields.js";
+import { LEGAL_VERSION } from "../shared/legal.js";
 import {
   aiEnabled, AI_DAILY_LIMIT, AiError, imageSourceFrom, buildLearningContext, suggestEvent,
   countRecentSuggestions, saveSuggestion, recordOutcome,
@@ -201,6 +202,10 @@ function rowToUser(row) {
     createdAt: row.created_at, isOwner: isOwnerEmail(row.email),
     // Datos para inscribirse con un clic (ver shared/profileFields.js).
     profile: parseProfile(row.profile),
+    // Términos y Política aceptados (si no es la versión vigente, la app los
+    // vuelve a pedir). Ver shared/legal.js.
+    termsVersion: row.terms_version || null,
+    termsAcceptedAt: row.terms_accepted_at || null,
   };
 }
 
@@ -263,9 +268,12 @@ function parseAttendeePreview(raw) {
 // ─── Auth ──────────────────────────────────────────────────────────────────
 app.post("/api/auth/register", requireDb, async (req, res) => {
   try {
-    const { email, password, name } = req.body || {};
+    const { email, password, name, acceptTerms } = req.body || {};
     if (!email?.trim() || !password || password.length < 8)
       return res.status(400).json({ error: "Email y contraseña (mín. 8 caracteres) requeridos" });
+    // Prueba del consentimiento: sin aceptar Términos y Política no hay cuenta.
+    if (!acceptTerms)
+      return res.status(400).json({ error: "terms_required", message: "Debes aceptar los Términos y la Política de privacidad." });
     if (!/[A-Z]/.test(password))
       return res.status(400).json({ error: "La contraseña debe contener al menos una letra mayúscula" });
 
@@ -287,14 +295,14 @@ app.post("/api/auth/register", requireDb, async (req, res) => {
       // Unverified account → update password + name so user can verify fresh
       userId = existingUser.id;
       await db.execute({
-        sql: "UPDATE users SET password_hash = ?, name = ? WHERE id = ?",
-        args: [hash, cleanName, userId],
+        sql: "UPDATE users SET password_hash = ?, name = ?, terms_accepted_at = ?, terms_version = ? WHERE id = ?",
+        args: [hash, cleanName, Date.now(), LEGAL_VERSION, userId],
       });
     } else {
       userId = "U" + uid();
       await db.execute({
-        sql: `INSERT INTO users (id, email, password_hash, name, role, email_verified, created_at) VALUES (?, ?, ?, ?, 'host', 0, ?)`,
-        args: [userId, cleanEmail, hash, cleanName, Date.now()],
+        sql: `INSERT INTO users (id, email, password_hash, name, role, email_verified, created_at, terms_accepted_at, terms_version) VALUES (?, ?, ?, ?, 'host', 0, ?, ?, ?)`,
+        args: [userId, cleanEmail, hash, cleanName, Date.now(), Date.now(), LEGAL_VERSION],
       });
     }
 
@@ -770,13 +778,13 @@ app.post("/api/public/events/:slug/register", requireDb, optionalAuth, async (re
     if (needsApproval && !recipientEmail) recipientEmail = accountEmail;
 
     const approved = needsApproval ? 0 : 1;
-    const insertSql = `INSERT INTO registrations (id, event_id, ticket_id, payload, used, checked_in_at, consent_privacy, consent_marketing, created_at, email, approved) VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?)`;
+    const insertSql = `INSERT INTO registrations (id, event_id, ticket_id, payload, used, checked_in_at, consent_privacy, consent_marketing, created_at, email, approved, policy_version) VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?)`;
     // Una fila (y un QR) por entrada pedida.
     const ticketIds = Array.from({ length: wanted }, () => "TICKET-" + uid());
     const ticketId = ticketIds[0];
     const inserts = ticketIds.map((tid) => ({
       sql: insertSql,
-      args: ["R" + uid(), ev.id, tid, JSON.stringify(form), consentPrivacy ? 1 : 0, consentMarketing ? 1 : 0, now, emailNorm, approved],
+      args: ["R" + uid(), ev.id, tid, JSON.stringify(form), consentPrivacy ? 1 : 0, consentMarketing ? 1 : 0, now, emailNorm, approved, LEGAL_VERSION],
     }));
     // Las entradas en reventa no ocupan cupo (su asiento se está ofreciendo) y
     // las reservas de pago caducadas se liberan antes de contar.
@@ -1420,6 +1428,118 @@ app.post("/api/ai/suggest-event", requireDb, authMiddleware, requireRole("host",
     }
     serverError(res, e, "ia");
   }
+});
+
+// ─── Términos: aceptación de cuentas creadas antes de la versión vigente ────
+app.post("/api/auth/accept-terms", requireDb, authMiddleware, async (req, res) => {
+  try {
+    if (req.body?.version !== LEGAL_VERSION) return res.status(400).json({ error: "Versión de términos no vigente." });
+    await db.execute({
+      sql: "UPDATE users SET terms_accepted_at = ?, terms_version = ? WHERE id = ?",
+      args: [Date.now(), LEGAL_VERSION, req.user.sub],
+    });
+    const { rows } = await db.execute({ sql: "SELECT * FROM users WHERE id = ?", args: [req.user.sub] });
+    res.json({ user: rowToUser(rows[0]) });
+  } catch (e) { serverError(res, e); }
+});
+
+// ─── Administración: inscritos de todos los eventos, con trazabilidad ───────
+// Scan In es Encargado de los datos de inscripción (el organizador es el
+// Responsable). Los Términos autorizan al administrador de la plataforma a
+// consultarlos para soporte, trazabilidad, prevención de fraude y obligaciones
+// legales. Cada consulta o exportación queda en `audit_log`.
+async function auditar(req, action, targetType, targetId, detail = null) {
+  try {
+    await db.execute({
+      sql: "INSERT INTO audit_log (id, actor_id, actor_email, action, target_type, target_id, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      args: ["A" + uid(), req.user.sub, req.user.email || null, action, targetType, targetId, detail ? JSON.stringify(detail) : null, Date.now()],
+    });
+  } catch (e) { console.error("[audit] no se pudo registrar:", e.message); }
+}
+
+app.get("/api/admin/events", requireDb, authMiddleware, requireOwner, async (req, res) => {
+  try {
+    const q = String(req.query.q || "").trim().toLowerCase();
+    const filtro = q
+      ? `WHERE lower(json_extract(e.payload,'$.title')) LIKE ? OR lower(COALESCE(u.name,'')) LIKE ? OR lower(COALESCE(u.email,'')) LIKE ?`
+      : "";
+    const args = q ? [`%${q}%`, `%${q}%`, `%${q}%`] : [];
+    const { rows } = await db.execute({
+      sql: `SELECT e.id, e.slug, e.created_at,
+              json_extract(e.payload,'$.title') AS title,
+              COALESCE(json_extract(e.payload,'$.startDate'), json_extract(e.payload,'$.date')) AS start_date,
+              json_extract(e.payload,'$.city') AS city,
+              u.id AS host_id, u.name AS host_name, u.email AS host_email,
+              (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.cancelled = 0) AS regs,
+              (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.cancelled = 0 AND r.used = 1) AS checkins
+            FROM events e LEFT JOIN users u ON u.id = e.host_id
+            ${filtro}
+            ORDER BY COALESCE(json_extract(e.payload,'$.startDate'), json_extract(e.payload,'$.date'), '') DESC, e.created_at DESC
+            LIMIT 500`,
+      args,
+    });
+    res.json({
+      events: rows.map((r) => ({
+        id: r.id, slug: r.slug, title: r.title || "", startDate: r.start_date || null, city: r.city || null,
+        createdAt: r.created_at, regs: Number(r.regs || 0), checkins: Number(r.checkins || 0),
+        host: { id: r.host_id, name: r.host_name || "", email: r.host_email || "" },
+      })),
+    });
+  } catch (e) { serverError(res, e); }
+});
+
+app.get("/api/admin/events/:id", requireDb, authMiddleware, requireOwner, async (req, res) => {
+  try {
+    const { rows } = await db.execute({
+      sql: `SELECT e.*, u.name AS host_name, u.email AS host_email FROM events e LEFT JOIN users u ON u.id = e.host_id WHERE e.id = ?`,
+      args: [req.params.id],
+    });
+    if (!rows[0]) return res.status(404).json({ error: "Evento no encontrado" });
+    const ev = parseEvent(rows[0]);
+    ev.host = { id: rows[0].host_id, name: rows[0].host_name || "", email: rows[0].host_email || "" };
+    const { rows: regRows } = await db.execute({
+      sql: `SELECT * FROM registrations WHERE event_id = ? AND cancelled = 0 AND payment_status != 'pending' ORDER BY created_at DESC`,
+      args: [ev.id],
+    });
+    ev.registrations = regRows.map((r) => ({
+      id: r.ticket_id, eventId: r.event_id, data: JSON.parse(r.payload),
+      ts: r.created_at, used: Boolean(r.used), checkedInAt: r.checked_in_at,
+      consentPrivacy: Boolean(r.consent_privacy), consentMarketing: Boolean(r.consent_marketing),
+      policyVersion: r.policy_version || null,
+      approved: r.approved == null ? true : Boolean(r.approved),
+      email: r.email || null,
+    }));
+    await auditar(req, "view_registrations", "event", ev.id, { title: ev.title || "", count: ev.registrations.length });
+    res.json({ event: ev });
+  } catch (e) { serverError(res, e); }
+});
+
+// El CSV se arma en el navegador con los datos ya consultados; aquí solo se
+// deja constancia de la exportación.
+app.post("/api/admin/audit", requireDb, authMiddleware, requireOwner, async (req, res) => {
+  try {
+    const { action, eventId } = req.body || {};
+    if (!["export_csv"].includes(action) || !eventId) return res.status(400).json({ error: "Datos inválidos." });
+    await auditar(req, action, "event", String(eventId));
+    res.json({ ok: true });
+  } catch (e) { serverError(res, e); }
+});
+
+app.get("/api/admin/audit", requireDb, authMiddleware, requireOwner, async (req, res) => {
+  try {
+    const { rows } = await db.execute({
+      sql: `SELECT a.*, json_extract(e.payload,'$.title') AS event_title
+            FROM audit_log a LEFT JOIN events e ON a.target_type = 'event' AND e.id = a.target_id
+            ORDER BY a.created_at DESC LIMIT 100`,
+      args: [],
+    });
+    res.json({
+      entries: rows.map((r) => ({
+        id: r.id, action: r.action, actorEmail: r.actor_email, targetId: r.target_id,
+        eventTitle: r.event_title || null, createdAt: r.created_at,
+      })),
+    });
+  } catch (e) { serverError(res, e); }
 });
 
 app.get("/api/admin/overview", requireDb, authMiddleware, requireRole("super_admin"), async (req, res) => {

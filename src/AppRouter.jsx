@@ -14,6 +14,7 @@ const PublicEventPage = lazy(() => import("./pages/PublicEventPage.jsx"));
 const TicketPage     = lazy(() => import("./pages/TicketPage.jsx"));
 const LoginPage      = lazy(() => import("./pages/LoginPage.jsx"));
 const PrivacyPage    = lazy(() => import("./pages/PrivacyPage.jsx"));
+const TermsPage      = lazy(() => import("./pages/TermsPage.jsx"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage.jsx"));
 const DiscoverPage   = lazy(() => import("./pages/DiscoverPage.jsx"));
 const OrganizerPage  = lazy(() => import("./pages/OrganizerPage.jsx"));
@@ -53,6 +54,7 @@ export default function AppRouter() {
             <Route path="/e/:slug" element={<PublicEventPage />} />
             <Route path="/t/:ticketId" element={<TicketPage />} />
             <Route path="/privacidad" element={<PrivacyPage />} />
+            <Route path="/terminos" element={<TermsPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/discover" element={<DiscoverPage />} />

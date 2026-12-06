@@ -6,8 +6,9 @@ import { PROFILE_KEYS } from "../../shared/profileFields.js";
 import "../styles/typeform.css";
 import { Glyph, IcoAlert, MenuFila, Chevron } from "../components/ui.jsx";
 import { getLocale, LANGS, getChoice, setChoice, useLang } from "../lib/i18n.js";
+import { Link } from "react-router-dom";
 
-export default function MiCuentaView() {
+export default function MiCuentaView({ onOpenAdmin }) {
   const { user, token, logout, loginWithToken, patchUser } = useAuth();
 
   const avatarInputRef = useRef(null);
@@ -263,6 +264,16 @@ export default function MiCuentaView() {
             <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500, color: "#ffffff" }}>Administrador</h2>
           </div>
           <div style={{ padding: 20 }}>
+            {onOpenAdmin && (
+              <div style={{ marginBottom: 18, paddingBottom: 18, borderBottom: "1px solid var(--tf-divider)" }}>
+                <p style={{ margin: "0 0 12px", fontSize: 13, color: "#8fa3b1", lineHeight: 1.5 }}>
+                  Consulta los inscritos de cualquier evento de la plataforma. Cada consulta queda registrada.
+                </p>
+                <button type="button" className="soft-btn soft-btn-secondary ef-hover-fill" style={{ fontSize: 15 }} onClick={onOpenAdmin}>
+                  Inscritos de todos los eventos
+                </button>
+              </div>
+            )}
             <p style={{ margin: "0 0 14px", fontSize: 13, color: "#8fa3b1", lineHeight: 1.5 }}>
               Sube a Cloudinary las imágenes antiguas guardadas en base64 y las
               reemplaza por su URL. Es seguro repetirlo: solo toca las que aún estén
@@ -284,6 +295,7 @@ export default function MiCuentaView() {
       )}
 
       <IdiomaCard />
+      <LegalCard user={user} />
 
       {/* Cerrar sesión */}
       <div className="panel-card" style={{ padding: 20, display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
@@ -519,6 +531,30 @@ function IdiomaCard() {
               </div>
             ))}
           </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Privacidad y términos ───────────────────────────────────────────────────
+// Enlaces a la Política y los Términos, y cuándo los aceptó esta cuenta (la
+// prueba de la autorización también es un derecho del titular).
+function LegalCard({ user }) {
+  const fila = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 0", color: "#fff", textDecoration: "none", fontSize: 15 };
+  const flecha = <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: "var(--tf-muted)" }}><path d="m9 18 6-6-6-6" /></svg>;
+  return (
+    <div className="panel-card" style={{ marginBottom: 20 }}>
+      <div className="panel-card-header">
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 500, color: "#ffffff" }}>Privacidad y términos</h2>
+      </div>
+      <div style={{ padding: "4px 20px 14px" }}>
+        <Link to="/privacidad" style={fila}>Política de privacidad {flecha}</Link>
+        <Link to="/terminos" style={{ ...fila, borderTop: "1px solid var(--tf-divider)" }}>Términos y condiciones {flecha}</Link>
+        {user?.termsAcceptedAt && (
+          <p style={{ margin: "8px 0 0", fontSize: 12.5, color: "var(--tf-muted)" }}>
+            Aceptados el {new Date(user.termsAcceptedAt).toLocaleDateString(getLocale(), { year: "numeric", month: "long", day: "numeric" })}
+          </p>
         )}
       </div>
     </div>

@@ -151,6 +151,30 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
 * Precio: `isPaid` es la fuente de verdad (servidor, Builder); el formulario
   mantiene `priceType` en sincronía. No volver a usar solo `priceType`.
 
+## ⚖️ Datos personales y legal (Ley 1581 de 2012, Colombia)
+* **Roles:** datos de inscripción → el **organizador es Responsable** y Scan In
+  **Encargado** (contrato de transmisión en los Términos, sección 5). Cuentas →
+  Scan In Responsable. No volver a presentar a Scan In como responsable de los
+  datos de asistentes.
+* Textos legales completos por idioma en `src/legal/privacidad.js` y
+  `terminos.js` (es rige; en/pt de cortesía), página `LegalPage.jsx`, rutas
+  `/privacidad` y `/terminos`. Datos de la empresa y `LEGAL_VERSION` en
+  `shared/legal.js`: **la razón social, NIT, domicilio, dirección y teléfono
+  están pendientes** (null = no se muestran). Cambio sustancial → subir
+  `LEGAL_VERSION`: la app vuelve a pedir la aceptación (`TermsUpdateCard`).
+* Prueba del consentimiento: al crear cuenta se exige `acceptTerms` y se guardan
+  `users.terms_accepted_at/terms_version`; cada inscripción guarda
+  `consent_privacy`, `consent_marketing` y `policy_version`. El aviso junto a la
+  casilla nombra al organizador como responsable.
+* **Admin = trazabilidad:** el dueño (`SUPER_ADMIN_EMAIL`) ve los inscritos de
+  todos los eventos en Mi cuenta → Administrador (`AdminView.jsx`, solo
+  lectura). Toda consulta/exportación va a la tabla `audit_log`; no añadir
+  rutas que lean datos de asistentes ajenos sin `auditar()`.
+* Nada de terceros con datos sin motivo: el QR se genera en el dispositivo y
+  en el servidor (`src/lib/qr.js`, `qrcode`; nunca qrserver.com) y Onest se
+  sirve desde `public/fonts/onest` (sin Google Fonts). Un proveedor nuevo que
+  reciba datos personales → añadirlo a la Política.
+
 ## 🔐 Seguridad (no romper)
 * Códigos de verificación/recuperación de **6 cifras** con límite de intentos en
   base (`code_fails`/`login_fails`, ventana 30 min). En producción (`VERCEL`)

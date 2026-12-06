@@ -42,10 +42,12 @@
     <meta name="twitter:title" content="Scan In — Eventos y entradas con QR" />
     <meta name="twitter:description" content="Crea eventos, gestiona inscritos y controla el acceso con códigos QR." />
     <meta name="twitter:image" content="https://event-form-navy.vercel.app/og-image.png?v=scanin" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Onest (variable 300–800): una sola descarga para todos los pesos. -->
-    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300..800&display=swap" rel="stylesheet" />
+
+    <!-- Onest (variable 300–800) alojada en el propio sitio (public/fonts/onest,
+         @font-face en src/index.css): así el navegador no le pasa la IP del
+         visitante a Google. Se precarga el subconjunto latino, que es el que se
+         usa siempre (español y portugués caben en él). -->
+    <link rel="preload" href="/fonts/onest/onest-latin.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>

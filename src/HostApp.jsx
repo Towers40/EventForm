@@ -19,6 +19,7 @@ import MisTicketsView from "./pages/MisTicketsView.jsx";
 import DiscoverPage from "./pages/DiscoverPage.jsx";
 import DashboardView from "./pages/DashboardView.jsx";
 import MiCuentaView from "./pages/MiCuentaView.jsx";
+import AdminView, { AdminEventView } from "./pages/AdminView.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 import { api } from "./lib/api.js";
 import { loadEvents, saveEvents } from "./lib/storage.js";
@@ -38,6 +39,8 @@ import { CategoryIcon } from "./lib/categoryIcons.jsx";
 import { eventFontProps, getEventFont, loadEventFont } from "./lib/fonts.js";
 import { eventTint } from "./lib/dominantColor.js";
 import { getLocale } from "./lib/i18n.js";
+import TermsUpdateCard from "./components/TermsUpdateCard.jsx";
+import LegalLinks from "./legal/LegalLinks.jsx";
 import {
   VERDE_PASTEL_BG,
   VERDE_CORPORATIVO,
@@ -168,6 +171,8 @@ function formatEventSchedule(ev) {
 // ─── COMPONENTE PRINCIPAL ──────────────────────────────────────────────────────
 export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   const { user, token, isSuperAdmin, apiEnabled: apiOn } = useAuth();
+  // Dueño de la plataforma (SUPER_ADMIN_EMAIL) o super_admin: ve los inscritos de todos los eventos.
+  const esAdmin = Boolean(user?.isOwner || user?.role === "super_admin");
 
   const _pendingSaved = localStorage.getItem("ef_pending_draft");
   const _pendingParsed = _pendingSaved ? (() => { try { return JSON.parse(_pendingSaved); } catch { return null; } })() : null;
@@ -645,12 +650,14 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   const confirmReg = confirmEv?.registrations.find((r) => r.id === regId);
 
   // Pantallas secundarias: la flecha de volver ocupa el sitio del avatar.
-  const SUB_VIEWS = ["create_wizard", "builder", "crm", "validate", "mi_cuenta", "detail", "register", "confirm"];
+  const SUB_VIEWS = ["create_wizard", "builder", "crm", "validate", "mi_cuenta", "detail", "register", "confirm", "admin", "admin_evento"];
   const showBack = SUB_VIEWS.includes(view);
   const goBack = () => {
     if (view === "create_wizard") return go(createReturn || "inicio");
     if (view === "mi_cuenta") return go(accountReturn || "inicio");
     if (view === "crm" || view === "validate") return go("mis_eventos");
+    if (view === "admin_evento") return go("admin");
+    if (view === "admin") return go("mi_cuenta");
     // El resto vuelve por el historial (lo gestiona el listener de popstate).
     if (window.history.state?.efView) window.history.back(); else go("inicio");
   };
@@ -786,6 +793,8 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
       {/* `app-main--<vista>` deja a desktop.css dar a cada pantalla su ancho y
           sus columnas en ordenador; en móvil no cambia nada. */}
       <main className={`app-main app-main--${view}${["mis_eventos", "discover"].includes(view) ? " app-main-wide" : ""}`}>
+        {/* Cuentas que aún no aceptaron la versión vigente de los Términos. */}
+        {view !== "create_wizard" && view !== "builder" && <TermsUpdateCard />}
         {view === "inicio" && (
           <InicioView events={events} onNew={startNew} onGoTo={(v) => go(v)} />
         )}
@@ -815,7 +824,10 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
         )}
         {view === "mis_tickets" && <MisTicketsView />}
         {view === "discover" && <DiscoverPage embedded />}
-        {view === "mi_cuenta" && <MiCuentaView />}
+        {view === "mi_cuenta" && <MiCuentaView onOpenAdmin={() => go("admin")} />}
+        {/* Administración: inscritos de todos los eventos (solo el dueño). */}
+        {view === "admin" && esAdmin && <AdminView token={token} onOpen={(id) => go("admin_evento", id)} />}
+        {view === "admin_evento" && esAdmin && evId && <AdminEventView token={token} id={evId} />}
         {view === "create_wizard" && (
           <CreateEventForm
             draft={draft}
@@ -886,6 +898,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
       {view !== "create_wizard" && (
         <footer className="ef-footer" style={{ background: "transparent", borderTop: "1px solid rgba(255,255,255,0.07)", padding: 20, textAlign: "center", fontSize: 12, color: "rgba(229,238,255,0.3)", marginTop: 48, paddingBottom: 110 }}>
           {BRAND_NAME} © 2026
+          <LegalLinks style={{ marginTop: 8 }} />
           {/* Versión del build. Si aquí pone "preview", estás en una URL
               congelada en un commit viejo y no verás los últimos cambios. */}
           <span style={{ display: "block", marginTop: 6, fontSize: 10.5, letterSpacing: "0.04em", color: __BUILD_ENV__ === "production" ? "rgba(229,238,255,0.22)" : "#fbbf24" }}>

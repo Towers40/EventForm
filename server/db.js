@@ -134,6 +134,22 @@ export async function initDb() {
         updated_at INTEGER NOT NULL
       )`,
     },
+    {
+      // Trazabilidad: cada vez que el administrador de la plataforma consulta o
+      // exporta los datos de asistentes de un evento ajeno queda una fila aquí
+      // (quién, qué, sobre qué evento y cuándo). Ver /api/admin/* en index.js.
+      sql: `CREATE TABLE IF NOT EXISTS audit_log (
+        id TEXT PRIMARY KEY,
+        actor_id TEXT NOT NULL,
+        actor_email TEXT,
+        action TEXT NOT NULL,
+        target_type TEXT,
+        target_id TEXT,
+        detail TEXT,
+        created_at INTEGER NOT NULL
+      )`,
+    },
+    { sql: `CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at)` },
     { sql: `CREATE INDEX IF NOT EXISTS idx_ai_host ON ai_suggestions(host_id, created_at)` },
     { sql: `CREATE INDEX IF NOT EXISTS idx_ai_event ON ai_suggestions(event_id)` },
     { sql: `CREATE INDEX IF NOT EXISTS idx_events_host ON events(host_id)` },
@@ -185,6 +201,12 @@ export async function initDb() {
     // inscribirse al siguiente evento con un clic. JSON con las claves de
     // shared/profileFields.js.
     ["users", "profile", "TEXT"],
+    // Aceptación de los Términos y la Política al crear la cuenta (prueba del
+    // consentimiento, Decreto 1377 de 2013): cuándo y qué versión.
+    ["users", "terms_accepted_at", "INTEGER"],
+    ["users", "terms_version", "TEXT"],
+    // Versión de la política que aceptó cada asistente al inscribirse.
+    ["registrations", "policy_version", "TEXT"],
   ];
   const tablas = [...new Set(migrations.map(m => m[0]))];
   const columnas = {};

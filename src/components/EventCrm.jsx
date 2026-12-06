@@ -52,7 +52,9 @@ function exportCsv(event, registrations) {
   a.click();
 }
 
-export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSetApproval, initialFilter = "todos" }) {
+// `readOnly`: vista del administrador de la plataforma sobre un evento ajeno —
+// solo consulta y exportación (que avisa con `onExport` para registrarla).
+export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSetApproval, initialFilter = "todos", readOnly = false, onExport }) {
   const regs = event.registrations || [];
   const checked = regs.filter((r) => r.used).length;
   const needsApproval = Boolean(event.requireApproval);
@@ -93,6 +95,13 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
         </div>
         {/* Acciones del evento: un solo menú desplegable que se abre aquí
             mismo (empuja la tabla), en vez de tres botones sueltos. */}
+        {readOnly ? (
+          <div style={{ padding: 16 }}>
+            <button type="button" className="soft-btn soft-btn-secondary" onClick={() => { exportCsv(event, regs); onExport?.(); }}>
+              Exportar CSV (Excel)
+            </button>
+          </div>
+        ) : (
         <div style={{ padding: 16 }}>
           <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={menuOpen} className="ef-hover-fill"
             style={{ width: "100%", minHeight: 56, display: "flex", alignItems: "center", gap: 12, textAlign: "left", padding: "8px 16px 8px 8px", border: "none", borderRadius: 16, background: "var(--tf-field)", color: "#fff", cursor: "pointer" }}>
@@ -118,6 +127,7 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Filtro de aprobación */}
@@ -191,7 +201,11 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
                       <td style={{ padding: 12, color: SUB }}>{g.items.some((i) => i.consentMarketing) ? "Sí" : "No"}</td>
                       {needsApproval && (
                         <td style={{ padding: 12, whiteSpace: "nowrap" }}>
-                          {g.pendientes > 0 ? (
+                          {readOnly ? (
+                            <span style={{ color: g.pendientes > 0 ? "#fbbf24" : "#a7f3d0", fontSize: 11, fontWeight: 700 }}>
+                              {g.pendientes > 0 ? "PENDIENTE" : "APROBADO"}
+                            </span>
+                          ) : g.pendientes > 0 ? (
                             <button type="button" onClick={() => onSetApproval?.(pendientesIds, true)}
                               style={{ padding: "6px 14px", borderRadius: 8, fontSize: 11.5, fontWeight: 800, cursor: "pointer", background: "rgba(52,211,153,0.16)", color: "#a7f3d0", border: "1px solid rgba(52,211,153,0.35)" }}>
                               {g.pendientes === g.total ? `Aprobar ${g.total > 1 ? "las " + g.total : ""}` : `Aprobar ${g.pendientes} restantes`}

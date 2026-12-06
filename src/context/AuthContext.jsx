@@ -40,8 +40,8 @@ export function AuthProvider({ children }) {
     return u;
   };
 
-  const register = async (email, password, name) => {
-    const data = await api.registerHost(email, password, name);
+  const register = async (email, password, name, acceptTerms = false) => {
+    const data = await api.registerHost(email, password, name, acceptTerms);
     if (data.pending) return data; // email verification required
     persist(data.token, data.user);
     return data.user;
