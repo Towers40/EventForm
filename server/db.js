@@ -207,6 +207,11 @@ export async function initDb() {
     ["users", "terms_version", "TEXT"],
     // Versión de la política que aceptó cada asistente al inscribirse.
     ["registrations", "policy_version", "TEXT"],
+    // Contador anónimo de visitas a la página pública (embudo del Dashboard).
+    // Solo un número: ni IP, ni usuario, ni cookie. `views_since` marca desde
+    // cuándo se cuenta, para comparar visitas con inscritos del mismo periodo.
+    ["events", "views", "INTEGER NOT NULL DEFAULT 0"],
+    ["events", "views_since", "INTEGER"],
   ];
   const tablas = [...new Set(migrations.map(m => m[0]))];
   const columnas = {};
@@ -245,6 +250,8 @@ export async function initDb() {
 export function parseEvent(row) {
   if (!row) return null;
   const ev = JSON.parse(row.payload);
+  // Las visitas se leen de sus columnas y solo en la lista del anfitrión.
+  delete ev.views; delete ev.viewsSince;
   ev.id = row.id;
   ev.slug = row.slug;
   ev.hostId = row.host_id;

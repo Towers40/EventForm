@@ -89,6 +89,10 @@ export const api = {
     request("/api/auth/me", { method: "DELETE" }, token),
   verifyEmail: (token) => request(`/api/auth/verify-email/${token}`),
   publicEvent: (slug) => request(`/api/public/events/${slug}`),
+  // Contador anónimo de visitas (embudo del Dashboard). `keepalive` para que
+  // no se pierda si la persona cierra la página enseguida.
+  countView: (slug, token) =>
+    request(`/api/public/events/${encodeURIComponent(slug)}/view`, { method: "POST", keepalive: true }, token),
   publicTicket: (ticketId) => request(`/api/public/tickets/${ticketId}`),
   // El token es opcional: solo los eventos con "Requerir aprobación" lo exigen
   // (el servidor responde 401 account_required si falta).

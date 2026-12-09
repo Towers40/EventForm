@@ -17,7 +17,10 @@ import InicioView from "./pages/InicioView.jsx";
 import MisEventosView from "./pages/MisEventosView.jsx";
 import MisTicketsView from "./pages/MisTicketsView.jsx";
 import DiscoverPage from "./pages/DiscoverPage.jsx";
-import DashboardView from "./pages/DashboardView.jsx";
+// El Dashboard lleva Astryx (tabla, controles) y va en su propio trozo: se
+// descarga al abrirlo, o antes si el navegador queda libre (ver más abajo).
+const cargarDashboard = () => import("./pages/DashboardView.jsx");
+const DashboardView = lazy(cargarDashboard);
 import MiCuentaView from "./pages/MiCuentaView.jsx";
 import AdminView, { AdminEventView } from "./pages/AdminView.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
@@ -196,6 +199,15 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
     const previa = typeof window !== "undefined" ? window.history.state?.efView : null;
     return ["inicio", "mis_eventos", "mis_tickets", "discover", "stats", "mi_cuenta"].includes(previa) ? previa : "inicio";
   });
+  // Descarga el Dashboard en segundo plano cuando el navegador queda libre,
+  // para que al tocarlo se abra ya cargado. Con ahorro de datos, no.
+  useEffect(() => {
+    if (navigator.connection?.saveData) return;
+    const ric = window.requestIdleCallback || ((fn) => setTimeout(fn, 2500));
+    const cic = window.cancelIdleCallback || clearTimeout;
+    const id = ric(() => { cargarDashboard().catch(() => {}); }, { timeout: 6000 });
+    return () => cic(id);
+  }, []);
   const [events, setEvents] = useState(() => (apiOn ? [] : loadEvents()));
   const [eventsLoading, setEventsLoading] = useState(apiOn);
   const [eventsError, setEventsError] = useState(null);
@@ -815,6 +827,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
           />
         )}
         {view === "stats" && (
+          <Suspense fallback={<div className="dash" style={{ minHeight: "70vh" }} aria-busy="true" />}>
           <DashboardView
             events={events}
             onNew={startNew}
@@ -822,6 +835,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
             onValidate={(id) => openValidate(id)}
             onShare={(ev) => setShareEv(ev)}
           />
+          </Suspense>
         )}
         {view === "mis_tickets" && <MisTicketsView />}
         {view === "discover" && <DiscoverPage embedded />}

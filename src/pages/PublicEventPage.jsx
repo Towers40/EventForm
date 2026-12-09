@@ -18,6 +18,10 @@ import { useShare } from "../lib/useShare.js";
 import { getLang, mes, fechaLarga, fmtDate, t } from "../lib/i18n.js";
 import "../styles/typeform.css";
 
+// Una visita por evento y por pestaña: volver atrás y adelante no suma más.
+// En memoria y nada más (no se guarda en el dispositivo).
+const visitasContadas = new Set();
+
 // ── helpers ──────────────────────────────────────────────────────────────────
 const DAYS_ES   = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 const MONTHS_ES = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
@@ -213,6 +217,10 @@ export default function PublicEventPage() {
 
     eventP.then(ev => {
       if (cancelled) return;
+      if (apiEnabled && ev && !visitasContadas.has(slug)) {
+        visitasContadas.add(slug);
+        api.countView(slug, token).catch(() => { /* sin red: no pasa nada */ });
+      }
       if (!ev) { setErr("Evento no encontrado"); return; }
       setEvent(ev);
     }).catch(() => { if (!cancelled) setErr("Evento no encontrado o no disponible"); });

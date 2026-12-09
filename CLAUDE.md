@@ -74,6 +74,24 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   en `AstryxPiezas.jsx`. Sin `<Theme>`: sus tokens se definen en `.astryx-scope`
   (`typeform.css`): seleccionado en blanco, progreso en esmeralda. No ejecutar
   `astryx init` (escribe su propia guía aquí).
+  No usar `Table`, `SegmentedControl` ni `Token` de Astryx: arrastran su sistema
+  de capas y gestos (~70 KB gzip) y el empaquetador lo mete en el trozo que
+  también descarga Crear evento. Sus plantillas (`astryx template …`) son de
+  Next.js/TS con datos inventados y `recharts`: no ejecutarlas, copiar su
+  estructura con piezas propias.
+* **Dashboard** (`DashboardView.jsx`, cargado aparte en HostApp; cálculos en
+  `dashboardDatos.js`): sigue las plantillas de Astryx `dashboard` y
+  `dashboard-cohort-funnel` — cifras, embudo Visitas → Inscritos → Entraron,
+  inscripciones en el tiempo, público (género, ciudad, edad), "público que
+  vuelve" (cohortes por evento, misma persona = mismo correo) y tabla de eventos.
+  Asistencia y "Entraron" solo cuentan eventos que ya empezaron. Colores de
+  datos validados con el script de la skill `dataviz` (género esmeralda/violeta,
+  embudo en rampa de un tono): no cambiarlos a ojo.
+* **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
+  ni IP, ni cuenta, ni cookie). Lo suma `POST /api/public/events/:slug/view`
+  desde `/e/:slug`, una vez por pestaña (en memoria), sin contar al organizador.
+  Solo sale en `GET /api/events` (anfitrión); nunca en el `payload` ni en la
+  página pública. El embudo compara visitas con inscritos del mismo periodo.
 * **Tipografía Onest** (Google Fonts, variable): titulares 600 con tracking
   negativo (`-0.02em` a `-0.035em`), alineados a la izquierda; jerarquía por tamaño.
 * **Sin emojis en ninguna parte** (ni en correos): todo símbolo es un icono de

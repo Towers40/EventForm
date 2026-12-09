@@ -5,9 +5,10 @@ import { CategoryIcon } from "../lib/categoryIcons.jsx";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
 import "../styles/typeform.css";
 import { coverImgStyle } from "../lib/images.js";
-import { mes } from "../lib/i18n.js";
+import { mes, getLocale } from "../lib/i18n.js";
 import { BarraProgreso, GrupoAvatares } from "../lib/astryx.jsx";
 import { profileKeyFor } from "../../shared/profileFields.js";
+import { calcularEmbudo, calcularVuelven, calcularCiudades, calcularEdades } from "./dashboardDatos.js";
 
 // ─── Dashboard del organizador ──────────────────────────────────────────────
 //
@@ -16,7 +17,11 @@ import { profileKeyFor } from "../../shared/profileFields.js";
 //   2. ¿Cómo voy?                          → 4 cifras grandes
 //   3. ¿Va a más o a menos?                → inscripciones en el tiempo
 //   4. ¿Qué es lo próximo?                 → próximo evento con accesos directos
-//   5. ¿Qué funciona mejor?                → ranking de eventos (tocable)
+//   5. ¿Qué funciona mejor?                → tabla de eventos (tocable)
+//   6. ¿Dónde se pierde gente?             → embudo visitas → inscritos → entraron
+//   7. ¿Quién viene y quién repite?        → público y "público que vuelve"
+// La estructura sigue las plantillas de Astryx "dashboard" y
+// "dashboard-cohort-funnel", con datos reales y la estética de Scan In.
 // Dos filtros arriba (periodo y evento) gobiernan TODO lo de debajo; antes las
 // cifras eran globales y el detalle por evento vivía escondido en un acordeón.
 
@@ -24,7 +29,14 @@ const TEXT  = "#ffffff";
 const SUB   = "rgba(229,238,255,0.64)";
 const MUTED = "rgba(229,238,255,0.42)";
 const ACCENT = "var(--tf-accent)";
-const MUJER = "#f2a2c0";
+// Colores de datos, validados con el script de dataviz contra el fondo de las
+// tarjetas (#1c1c1c): género = categóricos que pasan daltonismo (esmeralda /
+// violeta; el rosa anterior no se distinguía con deuteranopía) + gris neutro;
+// embudo = rampa ordinal de un solo tono. Cada etapa conserva su tono.
+const GEN_H = "#10b981";
+const GEN_M = "#9887ef";
+const GEN_O = "#6b6b6b";
+const TONO_ETAPA = { visitas: "#047857", inscritos: "#10b981", entraron: "#6ee7b7" };
 const DIA = 86400000;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
@@ -73,21 +85,6 @@ function generoDeEventos(eventos) {
 }
 
 // ── Piezas ──────────────────────────────────────────────────────────────────
-function Pildora({ activa, children, onClick }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={activa}
-      style={{
-        height: 38, padding: "0 15px", borderRadius: 999, cursor: "pointer", flexShrink: 0,
-        fontSize: 14, fontWeight: 500, whiteSpace: "nowrap",
-        background: activa ? "#ffffff" : "transparent",
-        border: activa ? "1px solid #ffffff" : "1px solid rgba(229,238,255,0.24)",
-        color: activa ? "#000000" : "#ffffff",
-      }}>
-      {children}
-    </button>
-  );
-}
-
 function Kpi({ valor, etiqueta, nota, notaColor }) {
   return (
     <div className="panel-card" style={{ padding: "18px 10px 16px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -197,7 +194,10 @@ function GraficoInscripciones({ regs, rango, alto = 110 }) {
         {delta != null && (
           <span style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 600, padding: "3px 8px", borderRadius: 999,
             color: delta >= 0 ? "#6ee7b7" : "#fca5a5", background: delta >= 0 ? "rgba(52,211,153,0.14)" : "rgba(248,113,113,0.14)" }}>
-            {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}% vs. periodo anterior
+            <svg width={11} height={11} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ marginRight: 4, verticalAlign: "-1px" }}>
+              <path d={delta >= 0 ? "M12 5l8 12H4z" : "M12 19L4 7h16z"} />
+            </svg>
+            <span>{`${Math.abs(delta)}% vs. periodo anterior`}</span>
           </span>
         )}
       </div>
@@ -218,6 +218,268 @@ function GraficoInscripciones({ regs, rango, alto = 110 }) {
         <span>Hoy</span>
       </div>
     </div>
+  );
+}
+
+// ── Piezas nuevas: embudo, público, público que vuelve, tabla ───────────────
+const fmtNum = (x) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(x);
+const isoDeMs = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** Control segmentado con la anatomía del SegmentedControl de Astryx (pista
+ *  gris, el elegido en píldora blanca). Hecho aquí: el de Astryx arrastra su
+ *  sistema de capas y gestos (~70 KB gzip) para tres botones. */
+function Segmentos({ etiqueta, valor, opciones, onCambio }) {
+  return (
+    <div className="dash-seg" role="radiogroup" aria-label={etiqueta}>
+      {opciones.map(([v, l]) => {
+        const activo = String(v) === String(valor);
+        return (
+          <button key={v} type="button" role="radio" aria-checked={activo} tabIndex={activo ? 0 : -1}
+            className={activo ? "is-on" : undefined}
+            onClick={() => onCambio(String(v))}
+            onKeyDown={(e) => {
+              if (!["ArrowRight", "ArrowLeft"].includes(e.key)) return;
+              e.preventDefault();
+              const i = opciones.findIndex(([x]) => String(x) === String(valor));
+              const n = (i + (e.key === "ArrowRight" ? 1 : -1) + opciones.length) % opciones.length;
+              onCambio(String(opciones[n][0]));
+              e.currentTarget.parentElement.children[n]?.focus();
+            }}>
+            {l}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function FlechaDer() {
+  return (
+    <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+const ICO_BAJA = (
+  <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4}
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 7 7 7 4-4 7 7" /><path d="M14 17h7v-7" /></svg>
+);
+
+/** Embudo Visitas → Inscritos → Entraron, con la caída de cada paso. */
+function Embudo({ datos }) {
+  const { etapas, pasos, desde, conVisitas, hayPasados } = datos;
+  const max = Math.max(1, ...etapas.map((x) => x.n));
+  return (
+    <Seccion titulo="Embudo"
+      accion={conVisitas ? (
+        <span style={{ fontSize: 12.5, color: MUTED, whiteSpace: "nowrap" }}>
+          <span>Visitas desde</span> <span>{fechaCorta(isoDeMs(desde))}</span>
+        </span>
+      ) : null}>
+      <div className="dash-embudo" role="list">
+        {etapas.map((x) => (
+          <div key={x.clave} className="dash-embudo-fila" role="listitem">
+            <span className="dash-embudo-etq">{x.etiqueta}</span>
+            <span className="dash-embudo-pista" aria-hidden="true">
+              <span style={{ width: `${(x.n / max) * 100}%`, background: TONO_ETAPA[x.clave] }} />
+            </span>
+            <span className="dash-embudo-n">{x.n}</span>
+          </div>
+        ))}
+      </div>
+      {pasos.length > 0 && (
+        <div className="dash-pasos">
+          {pasos.map((p) => (
+            <div key={p.de} className="dash-paso">
+              <div className="dash-paso-etq"><span>{p.de}</span><FlechaDer /><span>{p.a}</span></div>
+              <div className="dash-paso-valor">
+                <span className="dash-paso-pct">{p.pct == null ? "—" : `${fmtNum(p.pct)}%`}</span>
+                {p.pct != null && p.pct < 100 && (
+                  <span className="dash-chip">{ICO_BAJA}{`−${fmtNum(Math.round((100 - p.pct) * 10) / 10)}%`}</span>
+                )}
+              </div>
+              <div className="dash-paso-nota">
+                {p.a === "Entraron" ? `${p.n} de ${p.base} entraron` : `${p.n} de ${p.base} visitas`}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {!conVisitas && (
+        <p className="dash-nota">Las visitas a la página de tus eventos se cuentan desde ahora. Aquí verás cuántas terminan en inscripción.</p>
+      )}
+      {!hayPasados && etapas.some((x) => x.n > 0) && (
+        <p className="dash-nota">La asistencia aparece cuando pase el evento.</p>
+      )}
+    </Seccion>
+  );
+}
+
+/** Barras horizontales de un solo tono, una por categoría (ciudad, edad). */
+function BarrasLista({ filas, total, propias }) {
+  const max = Math.max(1, ...filas.map((f) => f.n));
+  return (
+    <div className="dash-lista">
+      {filas.map((f) => (
+        <div key={f.etiqueta} className="dash-lista-fila">
+          <span className="dash-lista-etq" translate={propias && f.propio ? "no" : undefined}>{f.etiqueta}</span>
+          <span className="dash-lista-pista" aria-hidden="true"><span style={{ width: `${(f.n / max) * 100}%` }} /></span>
+          <span className="dash-lista-val"><b>{pct(f.n, total)}%</b> <span>{f.n}</span></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Subtitulo({ children }) {
+  return <h3 style={{ fontSize: 13.5, fontWeight: 600, color: SUB, margin: "18px 0 10px", letterSpacing: 0 }}>{children}</h3>;
+}
+
+/** Público: género (barra segmentada), ciudad y edad (barras). */
+function Publico({ genero, ciudades, edades }) {
+  if (!genero.total && !ciudades.total && !edades.total) return null;
+  const partes = [["Hombres", genero.h, GEN_H], ["Mujeres", genero.m, GEN_M], ["Otro / sin responder", genero.o, GEN_O]];
+  const visibles = partes.filter(([, n]) => n > 0);
+  return (
+    <Seccion titulo="Público">
+      {genero.total > 0 && (<>
+        <Subtitulo>Género</Subtitulo>
+        <div className="dash-segmentada" aria-hidden="true">
+          {visibles.map(([l, n, c]) => <span key={l} style={{ flex: n, background: c }} />)}
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", marginTop: 10, fontSize: 13, color: SUB }}>
+          {partes.filter(([, n], i) => n > 0 || i < 2).map(([l, n, c]) => (
+            <span key={l} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 9, height: 9, borderRadius: 2, background: c }} />
+              <span>{l}</span> <b style={{ color: TEXT, fontWeight: 600 }}>{pct(n, genero.total)}%</b>
+            </span>
+          ))}
+        </div>
+      </>)}
+      {ciudades.total > 0 && (<>
+        <Subtitulo>Ciudad</Subtitulo>
+        <BarrasLista filas={ciudades.filas} total={ciudades.total} propias />
+      </>)}
+      {edades.total > 0 && (<>
+        <Subtitulo>Edad</Subtitulo>
+        <BarrasLista filas={edades.filas} total={edades.total} />
+      </>)}
+    </Seccion>
+  );
+}
+
+/** Tabla con la anatomía de la de Astryx (columnas con `key`, `header`,
+ *  `width`, `align`, `renderCell`; filas compactas con divisor), pero en un
+ *  <table> semántico: la de Astryx trae menús, capas y gestos (~60 KB gzip)
+ *  que aquí no se usan, y para 8 filas no compensa. */
+function Tabla({ columnas, filas, etiqueta, hover = false }) {
+  return (
+    <table className={`dash-tabla-t${hover ? " dash-tabla-hover" : ""}`} aria-label={etiqueta}>
+      <colgroup>{columnas.map((c) => <col key={c.key} style={c.width ? { width: c.width } : undefined} />)}</colgroup>
+      <thead>
+        <tr>{columnas.map((c) => <th key={c.key} scope="col" style={{ textAlign: c.align || "start" }}>{c.header}</th>)}</tr>
+      </thead>
+      <tbody>
+        {filas.map((f) => (
+          <tr key={f.id}>{columnas.map((c) => <td key={c.key} style={{ textAlign: c.align || "start" }}>{c.renderCell(f)}</td>)}</tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Color de una celda de "público que vuelve": esmeralda más intenso cuanto
+ *  más gente vuelve (un solo tono). El texto, blanco u oscuro, el que más
+ *  contraste dé sobre el color resultante. */
+function colorCelda(p) {
+  const a = 0.14 + 0.86 * (p / 100);
+  const mezcla = [16, 185, 129].map((c, i) => a * c + (1 - a) * [28, 28, 28][i]);
+  const lin = (c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin(mezcla[0]) + 0.7152 * lin(mezcla[1]) + 0.0722 * lin(mezcla[2]);
+  const conBlanco = 1.05 / (L + 0.05);
+  const conOscuro = (L + 0.05) / 0.0555;
+  return { background: `rgba(16,185,129,${a.toFixed(2)})`, color: conBlanco >= conOscuro ? "#ffffff" : "#03140c" };
+}
+
+function Celda({ c }) {
+  if (!c) return <span className="dash-calor-vacio">—</span>;
+  return <span className="dash-calor" style={colorCelda(c.pct)}>{c.pct}%</span>;
+}
+
+const personasTxt = (n) => (n === 1 ? "1 persona" : `${n} personas`);
+
+/** Público que vuelve: cohortes por evento (plantilla dashboard-cohort-funnel). */
+function Vuelven({ datos }) {
+  const columnas = [
+    {
+      key: "evento", header: "Evento", width: null,
+      renderCell: (f) => (
+        <span className="dash-celda-ev">
+          <span className="dash-celda-tit" translate="no">{f.ev.title || "Sin título"}</span>
+          <span className="dash-celda-sub"><span>{fechaCorta(fechaDe(f.ev))}</span> · <span>{personasTxt(f.tam)}</span></span>
+        </span>
+      ),
+    },
+    ...[0, 1, 2, 3].map((k) => ({
+      key: `c${k}`, header: k === 0 ? "Siguiente" : `+${k + 1}`, width: k === 0 ? 68 : 52, align: "center",
+      renderCell: (f) => <Celda c={f.celdas[k]} />,
+    })),
+  ];
+  return (
+    <Seccion titulo="Público que vuelve"
+      accion={datos.personas > 0 ? <span style={{ fontSize: 12.5, color: MUTED, whiteSpace: "nowrap" }}>{`${datos.repiten} de ${datos.personas} repiten`}</span> : null}>
+      <p className="dash-nota" style={{ margin: "-4px 0 12px" }}>De quienes se inscribieron a cada evento, cuántos se inscribieron también a los siguientes.</p>
+      <div className="dash-tabla">
+        <Tabla columnas={columnas} filas={datos.filas} etiqueta="Público que vuelve" />
+      </div>
+    </Seccion>
+  );
+}
+
+/** Tus eventos: tabla (plantilla dashboard). Tocar uno lo elige en el filtro. */
+function TusEventos({ eventos, hoy, onElegir }) {
+  const columnas = [
+    {
+      key: "evento", header: "Evento", width: null,
+      renderCell: (e) => (
+        <button type="button" className="dash-celda-ev dash-celda-btn" onClick={() => onElegir(e.id)}>
+          {e.title ? <span className="dash-celda-tit" translate="no">{e.title}</span> : <span className="dash-celda-tit">Sin título</span>}
+          <span className="dash-celda-sub">{fechaCorta(fechaDe(e))}</span>
+        </button>
+      ),
+    },
+    {
+      key: "visitas", header: "Visitas", width: 66, align: "end",
+      renderCell: (e) => <span className="dash-celda-num">{e.viewsSince ? e.views || 0 : "—"}</span>,
+    },
+    {
+      key: "inscritos", header: "Inscritos", width: 78, align: "end",
+      renderCell: (e) => {
+        const n = (e.registrations || []).length;
+        const cap = getCapacityMax(e.capacity, e);
+        return <span className="dash-celda-num">{n}{cap ? <span style={{ color: MUTED, fontWeight: 400 }}> / {cap}</span> : null}</span>;
+      },
+    },
+    {
+      key: "asistencia", header: "Asistencia", width: 92, align: "end",
+      renderCell: (e) => {
+        const regs = e.registrations || [];
+        const paso = fechaDe(e) && fechaDe(e) <= hoy;
+        const v = paso ? pct(regs.filter((r) => r.used).length, regs.length) : null;
+        return <span className="dash-celda-num">{v == null ? "—" : `${v}%`}</span>;
+      },
+    },
+  ];
+  return (
+    <Seccion titulo="Tus eventos" accion={<span style={{ fontSize: 12.5, color: MUTED }}>por inscritos</span>}>
+      <div className="dash-tabla">
+        <Tabla columnas={columnas} filas={eventos} etiqueta="Tus eventos" hover />
+      </div>
+    </Seccion>
   );
 }
 
@@ -244,6 +506,10 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
   const m = useMemo(() => {
     const regs = alcance.flatMap((e) => e.registrations || []);
     const checkins = regs.filter((r) => r.used).length;
+    // Asistencia: solo eventos que ya empezaron. En uno futuro nadie ha podido
+    // entrar todavía y contaba como un 0 % que no significaba nada.
+    const regsPasados = alcance.filter((e) => fechaDe(e) && fechaDe(e) <= hoy).flatMap((e) => e.registrations || []);
+    const checkinsPasados = regsPasados.filter((r) => r.used).length;
     let aforo = 0, conAforo = 0, regsConAforo = 0;
     for (const e of alcance) {
       const cap = getCapacityMax(e.capacity, e);
@@ -254,7 +520,7 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
       .map((e) => ({ ev: e, n: (e.registrations || []).filter((r) => r.approved === false).length }))
       .filter((x) => x.n > 0);
     return {
-      regs, checkins, aforo, conAforo, regsConAforo,
+      regs, checkins, aforo, conAforo, regsConAforo, regsPasados: regsPasados.length, checkinsPasados,
       nuevasSemana: regs.filter((r) => Number(r.ts) >= semana).length,
       proximos: alcance.filter((e) => esProximo(e, hoy)).length,
       pendientes,
@@ -274,6 +540,10 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
     [enPeriodo]
   );
   const genero = useMemo(() => generoDeEventos(alcance), [alcance]);
+  const embudo = useMemo(() => calcularEmbudo(alcance, hoy), [alcance, hoy]);
+  const ciudades = useMemo(() => calcularCiudades(alcance), [alcance]);
+  const edades = useMemo(() => calcularEdades(alcance), [alcance]);
+  const vuelven = useMemo(() => calcularVuelven(enPeriodo), [enPeriodo]);
 
   // ── Vacío ──
   if (!events.filter((e) => !e.isDraft).length) {
@@ -291,22 +561,15 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
 
   const total = m.regs.length;
   const ocupacion = m.aforo ? pct(m.regsConAforo, m.aforo) : null;
-  const asistencia = pct(m.checkins, total);
+  const asistencia = pct(m.checkinsPasados, m.regsPasados);
   const diasProx = proximo ? diasHasta(fechaDe(proximo)) : null;
 
   const bloqueGrafico = (<>
       {/* ── 3. Evolución ── */}
       <Seccion titulo="Inscripciones"
         accion={
-          <div style={{ display: "inline-flex", gap: 2, padding: 3, borderRadius: 999, background: "rgba(255,255,255,0.08)" }}>
-            {[7, 30, 90].map((d) => (
-              <button key={d} type="button" onClick={() => setRango(d)} aria-pressed={rango === d}
-                style={{ height: 28, padding: "0 11px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 12.5, fontWeight: 600,
-                  background: rango === d ? "#ffffff" : "transparent", color: rango === d ? "#000" : SUB }}>
-                {d} d
-              </button>
-            ))}
-          </div>
+          <Segmentos etiqueta="Días del gráfico" valor={rango} onCambio={(v) => setRango(Number(v))}
+            opciones={[[7, "7 d"], [30, "30 d"], [90, "90 d"]]} />
         }>
         <GraficoInscripciones regs={m.regs} rango={rango} alto={escritorio ? 190 : 110} />
       </Seccion>
@@ -347,65 +610,14 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
       })()}
 
   </>);
-  const bloquePublico = (<>
-      {/* Reparto por género: solo si algún formulario lo pregunta */}
-      {genero.total > 0 && (
-        <Seccion titulo="Público">
-          <div style={{ display: "flex", height: 10, borderRadius: 999, overflow: "hidden", background: "rgba(255,255,255,0.1)" }}>
-            {[[genero.h, "var(--tf-accent)"], [genero.m, MUJER], [genero.o, "rgba(255,255,255,0.35)"]].map(([n, c], i) => n > 0 && (
-              <div key={i} style={{ width: `${(n / genero.total) * 100}%`, background: c }} />
-            ))}
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginTop: 10, fontSize: 13, color: SUB }}>
-            {[["Hombres", genero.h, "var(--tf-accent)"], ["Mujeres", genero.m, MUJER], ["Otro / sin responder", genero.o, "rgba(255,255,255,0.35)"]]
-              .filter(([, n], i) => n > 0 || i < 2)
-              .map(([l, n, c]) => (
-                <span key={l} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ width: 9, height: 9, borderRadius: "50%", background: c }} />
-                  {l} <b style={{ color: TEXT, fontWeight: 600 }}>{pct(n, genero.total)}%</b>
-                </span>
-              ))}
-          </div>
-        </Seccion>
-      )}
-
-  </>);
-  const bloqueRanking = (<>
-      {/* ── 5. Ranking (solo con varios eventos en el filtro) ── */}
-      {!elegido && ranking.length > 1 && (
-        <Seccion titulo="Tus eventos" accion={<span style={{ fontSize: 12.5, color: MUTED }}>por inscritos</span>}>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {ranking.slice(0, 8).map((e, i) => {
-              const n = (e.registrations || []).length;
-              const cap = getCapacityMax(e.capacity, e);
-              const ci = (e.registrations || []).filter((r) => r.used).length;
-              return (
-                <button key={e.id} type="button" className="ef-hover-fill" onClick={() => { setEventoId(e.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
-                    padding: "11px 6px", border: "none", borderRadius: 12, cursor: "pointer", background: "transparent", color: TEXT,
-                    borderTop: i ? "1px solid var(--tf-divider)" : "none",
-                  }}>
-                  <span style={{ width: 18, fontSize: 13, color: MUTED, fontWeight: 600, textAlign: "center", flexShrink: 0 }}>{i + 1}</span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.title || "Sin título"}</span>
-                    <span style={{ display: "block", fontSize: 12, color: MUTED, margin: "2px 0 6px" }}>
-                      {fechaCorta(fechaDe(e))}{ci ? ` · ${ci} check-ins` : ""}
-                    </span>
-                    <Barra valor={n} max={cap || Math.max(...ranking.map((x) => (x.registrations || []).length), 1)} alto={4} conAforo={!!cap} etiqueta="Inscritos" />
-                  </span>
-                  <span style={{ textAlign: "right", flexShrink: 0, minWidth: 44 }}>
-                    <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>{n}</span>
-                    <span style={{ display: "block", fontSize: 11.5, color: MUTED }}>{cap ? `de ${cap}` : "inscritos"}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </Seccion>
-      )}
-
-  </>);
+  const bloqueEmbudo = <Embudo datos={embudo} />;
+  const bloquePublico = <Publico genero={genero} ciudades={ciudades} edades={edades} />;
+  // Público que vuelve: con varios eventos con inscritos y sin uno elegido.
+  const bloqueVuelven = !elegido && vuelven.filas.length > 0 ? <Vuelven datos={vuelven} /> : null;
+  const bloqueRanking = !elegido && ranking.length > 1 ? (
+    <TusEventos eventos={ranking.slice(0, 8)} hoy={hoy}
+      onElegir={(id) => { setEventoId(id); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+  ) : null;
 
   return (
     <div className="dash">
@@ -417,10 +629,9 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
 
       {/* ── Filtros: gobiernan todo lo de abajo ── */}
       <div className="dash-filtros">
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10, paddingBottom: 2 }}>
-        {[["todos", "Todos"], ["proximos", "Próximos"], ["pasados", "Pasados"]].map(([k, l]) => (
-          <Pildora key={k} activa={periodo === k} onClick={() => setPeriodo(k)}>{l}</Pildora>
-        ))}
+      <div style={{ marginBottom: 10 }}>
+        <Segmentos etiqueta="Periodo" valor={periodo} onCambio={setPeriodo}
+          opciones={[["todos", "Todos"], ["proximos", "Próximos"], ["pasados", "Pasados"]]} />
       </div>
       <label className="dash-select" style={{ position: "relative", display: "block", marginBottom: 18 }}>
         <span className="sr-only" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Evento</span>
@@ -467,7 +678,7 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
           nota={m.nuevasSemana > 0 ? `+${m.nuevasSemana} esta semana` : "sin nuevas esta semana"}
           notaColor={m.nuevasSemana > 0 ? "#6ee7b7" : null} />
         <Kpi valor={asistencia != null ? `${asistencia}%` : "—"} etiqueta="Asistencia"
-          nota={`${m.checkins} de ${total} entraron`} />
+          nota={m.regsPasados ? `${m.checkinsPasados} de ${m.regsPasados} entraron` : "cuando pase el evento"} />
         <Kpi valor={ocupacion != null ? `${ocupacion}%` : "—"} etiqueta="Ocupación"
           nota={m.aforo ? `${m.regsConAforo} de ${m.aforo} cupos` : "sin aforo definido"} />
         <Kpi valor={elegido ? (esProximo(elegido, hoy) ? enDias(diasHasta(fechaDe(elegido))) : "Pasado") : alcance.length}
@@ -475,16 +686,17 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
           nota={elegido ? fechaCorta(fechaDe(elegido)) : `${m.proximos} ${m.proximos === 1 ? "próximo" : "próximos"}`} />
       </div>
 
-      {/* Móvil: una columna (gráfico, próximo, público, ranking).
-          Ordenador: dos columnas — lo que se analiza a la izquierda y lo que
-          se hace (próximo evento, público) a la derecha. */}
+      {/* Móvil: una columna. Ordenador: dos columnas — lo que se analiza
+          (embudo, evolución, eventos, público que vuelve) a la izquierda y lo
+          que se hace o se mira de un vistazo (próximo evento, público) a la
+          derecha. */}
       {escritorio ? (
         <div className="dash-cols">
-          <div>{bloqueGrafico}{bloqueRanking}</div>
+          <div>{bloqueEmbudo}{bloqueGrafico}{bloqueRanking}{bloqueVuelven}</div>
           <div>{bloqueProximo}{bloquePublico}</div>
         </div>
       ) : (
-        <>{bloqueGrafico}{bloqueProximo}{bloquePublico}{bloqueRanking}</>
+        <>{bloqueEmbudo}{bloqueGrafico}{bloqueProximo}{bloquePublico}{bloqueVuelven}{bloqueRanking}</>
       )}
 
       {elegido && (

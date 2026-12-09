@@ -722,6 +722,21 @@ app.get("/api/public/tickets/:ticketId", requireDb, async (req, res) => {
 // La capacidad máxima ahora vive en ./capacity.js (la comparten las rutas y la
 // recuperación de reservas caducadas en pagos).
 
+// Visita a la página pública: suma 1 al contador del evento y nada más. No se
+// guarda quién visita (ni IP, ni cuenta, ni cookie), así que no es un dato
+// personal. Las visitas del propio organizador no cuentan.
+app.post("/api/public/events/:slug/view", requireDb, optionalAuth, async (req, res) => {
+  try {
+    const uid = req.user?.sub || null;
+    await db.execute({
+      sql: `UPDATE events SET views = views + 1, views_since = COALESCE(views_since, ?)
+            WHERE slug = ? AND (? IS NULL OR host_id != ?)`,
+      args: [Date.now(), req.params.slug, uid, uid],
+    });
+    res.status(204).end();
+  } catch (e) { serverError(res, e); }
+});
+
 app.post("/api/public/events/:slug/register", requireDb, optionalAuth, async (req, res) => {
   try {
     const { rows: evRows } = await db.execute({ sql: "SELECT * FROM events WHERE slug = ?", args: [req.params.slug] });
@@ -1051,7 +1066,7 @@ app.get("/api/events", requireDb, authMiddleware, async (req, res) => {
     // "SQLITE_NOMEM: out of memory": la lista no cargaba en absoluto. Aquí se
     // sustituye por una marca y el cliente pinta el degradado; la imagen se
     // recupera en cuanto se migre a Cloudinary.
-    const COLS = `id, host_id, slug, manual_sold_out, visibility, category, is_paid, price, created_at, updated_at,
+    const COLS = `id, host_id, slug, manual_sold_out, visibility, category, is_paid, price, created_at, updated_at, views, views_since,
       CASE WHEN json_extract(payload,'$.headerImage') LIKE 'data:%'
            THEN json_set(payload,'$.headerImage','') ELSE payload END AS payload,
       CASE WHEN json_extract(payload,'$.headerImage') LIKE 'data:%' THEN 1 ELSE 0 END AS cover_heavy`;
@@ -1063,6 +1078,9 @@ app.get("/api/events", requireDb, authMiddleware, async (req, res) => {
       const ev = parseEvent(r);
       ev.publicUrl = `${APP_URL}/e/${ev.slug}`;
       ev.coverNeedsMigration = Boolean(r.cover_heavy);
+      // Visitas: solo para el anfitrión (no salen en la página pública).
+      ev.views = Number(r.views || 0);
+      ev.viewsSince = r.views_since == null ? null : Number(r.views_since);
       ev.registrations = [];
       return ev;
     });
@@ -1148,6 +1166,7 @@ app.post("/api/events", requireDb, authMiddleware, requireRole("host", "super_ad
     // El id de la sugerencia de IA solo sirve para enlazarla con el evento
     // (abajo, recordOutcome); no forma parte del evento.
     delete data.aiSuggestionId;
+    delete data.views; delete data.viewsSince; // viven en sus columnas
     
     // Ejecutar INSERT
     await db.execute({
@@ -1207,6 +1226,7 @@ app.put("/api/events/:id", requireDb, authMiddleware, async (req, res) => {
     const data = { ...JSON.parse(row.payload), ...payload, id: row.id, slug };
     delete data.registrations;
     delete data.aiSuggestionId;
+    delete data.views; delete data.viewsSince; // viven en sus columnas
     
     await db.execute({
       sql: `UPDATE events SET slug = ?, payload = ?, manual_sold_out = ?, visibility = ?, category = ?, is_paid = ?, price = ?, updated_at = ? WHERE id = ?`,
