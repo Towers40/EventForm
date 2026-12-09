@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import DeepLinks from "./lib/useDeepLinks.js";
 import { apiEnabled } from "./lib/api.js";
 import BuildBanner from "./components/BuildBanner.jsx";
+import AppBackground from "./components/AppBackground.jsx";
 import { useLang } from "./lib/i18n.js";
 
 // Carga diferida por ruta (code-splitting): el visitante de un evento público
@@ -45,6 +46,8 @@ export default function AppRouter() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        {/* Olas animadas detrás de todas las rutas. */}
+        <AppBackground />
         {/* Va en el router para que aparezca en TODAS las rutas, incluidas las
             públicas, que no tienen el pie con la versión. */}
         <BuildBanner />

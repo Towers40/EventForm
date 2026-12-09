@@ -59,6 +59,12 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   **Un solo color de acción**: esmeralda `#34d399` con texto `#03140c`, solo en el
   CTA principal (uno por pantalla). Estados activos/seleccionados en blanco
   (píldora `#fff` + texto negro), no en verde. Denegado rojo `rgba(220,38,38,*)`.
+* **Fondo animado:** olas WebGL2 en esmeralda oscuro (`AppBackground.jsx` →
+  `GradientWaves.jsx`, de React Bits) fijas detrás de todas las rutas (z-index −1,
+  entre `body::before` y `body::after`) y sin toques; con ratón la cámara sigue al
+  cursor. Sin WebGL2 o con "reducir movimiento" queda negro o quieto.
+  Componentes de React Bits/shadcn: bajar la variante **JS-CSS** y copiarla a mano
+  (estilos inline); nunca `shadcn init`, que mete Tailwind y reescribe el CSS.
 * **Tipografía Onest** (Google Fonts, variable): titulares 600 con tracking
   negativo (`-0.02em` a `-0.035em`), alineados a la izquierda; jerarquía por tamaño.
 * **Sin emojis en ninguna parte** (ni en correos): todo símbolo es un icono de
