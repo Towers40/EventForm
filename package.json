@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",
+    "@astryxdesign/core": "^0.7.22",
     "@libsql/client": "^0.17.3",
     "@lucasmarkes/hairline": "^0.5.1",
     "bcryptjs": "^3.0.3",
