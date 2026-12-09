@@ -65,6 +65,15 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   cursor. Sin WebGL2 o con "reducir movimiento" queda negro o quieto.
   Componentes de React Bits/shadcn: bajar la variante **JS-CSS** y copiarla a mano
   (estilos inline); nunca `shadcn init`, que mete Tailwind y reescribe el CSS.
+* **Astryx** (`@astryxdesign/core`, de Meta) solo en: Calendar (fecha en Crear
+  evento y `DateTimePicker`), ProgressBar (onboarding, escáner, Dashboard),
+  AvatarGroup (Dashboard: últimos inscritos, **solo iniciales**; la Política no
+  cubre dar al organizador la foto de perfil del asistente) y Button (solo dentro
+  de esas piezas). Siempre vía `src/lib/astryx.jsx`: carga diferida con sustituto
+  ligero, porque Astryx pesa ~90 KB gzip de JS + 49 KB de CSS; las piezas viven
+  en `AstryxPiezas.jsx`. Sin `<Theme>`: sus tokens se definen en `.astryx-scope`
+  (`typeform.css`): seleccionado en blanco, progreso en esmeralda. No ejecutar
+  `astryx init` (escribe su propia guía aquí).
 * **Tipografía Onest** (Google Fonts, variable): titulares 600 con tracking
   negativo (`-0.02em` a `-0.035em`), alineados a la izquierda; jerarquía por tamaño.
 * **Sin emojis en ninguna parte** (ni en correos): todo símbolo es un icono de

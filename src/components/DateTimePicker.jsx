@@ -1,29 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { resolveLimit, hoursFor, minutesFor, clampToLimit, MINUTE_VALUES } from "../lib/datetime.js";
 import { mes, dia } from "../lib/i18n.js";
+import { CalendarioMes, BotonListo } from "../lib/astryx.jsx";
 
 const MONTHS_ES  = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
 const DAYS_ES    = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 const ITEM_H     = 46; // height per row (px)
 const VISIBLE    = 5;  // rows shown at once
-
-function generateDates(desde) {
-  const opts = [];
-  const start = new Date(desde + "T12:00:00");
-  for (let i = 0; i < 120; i++) {
-    const d = new Date(start);
-    d.setDate(d.getDate() + i);
-    const y  = d.getFullYear();
-    const mo = String(d.getMonth() + 1).padStart(2, "0");
-    const dy = String(d.getDate()).padStart(2, "0");
-    opts.push({
-      value: `${y}-${mo}-${dy}`,
-      label: `${dia(d.getDay(), "short", DAYS_ES)} ${d.getDate()} ${mes(d.getMonth(), "short", MONTHS_ES)}`,
-    });
-  }
-  return opts;
-}
-
 
 function parseDateLabel(dateStr) {
   if (!dateStr) return null;
@@ -129,15 +112,22 @@ function WheelCol({ items, selectedKey, getKey, getLabel, onChange, flex }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
+// "Fecha" abre un calendario de mes (Astryx Calendar); "Hora", las ruedas de
+// hora y minuto. Ambos respetan la cota (no antes de ahora).
+const POPUP = {
+  fecha: { ancho: 340, alto: 390 },
+  hora:  { ancho: 260, alto: ITEM_H * VISIBLE + 100 },
+};
+
 export default function DateTimePicker({ date, time, onChange, minDate, minTime, label }) {
-  const [open, setOpen]   = useState(false);
+  const [abierto, setAbierto] = useState(null); // null | "fecha" | "hora"
   const [pos,  setPos]    = useState(null);
   const wrapRef           = useRef(null);
+  const popupRef          = useRef(null);
   // La cota incluye la HORA: en el día de hoy no se pueden ofrecer horas ya
   // pasadas. Antes solo se acotaba el día y se podía crear un evento hoy a una
   // hora anterior a la actual.
   const limit             = resolveLimit({ minDate, minTime });
-  const dateOptions       = generateDates(limit.date);
 
   const curDate = date || limit.date;
   const hour   = time ? parseInt(time.split(":")[0], 10) : null;
@@ -149,28 +139,36 @@ export default function DateTimePicker({ date, time, onChange, minDate, minTime,
   const MINUTES = minutesFor(curDate, hour ?? HOURS[0]?.value ?? 8, limit);
   const emit    = (d, t) => onChange(clampToLimit({ date: d, time: t }, limit));
 
-  // Click-outside close
+  // Adelanta la descarga del calendario (Astryx va en su propio trozo) para
+  // que al tocar "Fecha" ya esté listo.
+  useEffect(() => { import("./AstryxPiezas.jsx"); }, []);
+
+  // Cerrar al tocar fuera. Cuenta como "dentro" tanto los botones como la
+  // ventana: antes solo los botones, y un clic en la ventana la cerraba en el
+  // mousedown (con el calendario, no dejaba elegir el día).
   useEffect(() => {
-    if (!open) return;
+    if (!abierto) return;
     function onDown(e) {
-      if (!wrapRef.current?.contains(e.target)) setOpen(false);
+      if (wrapRef.current?.contains(e.target) || popupRef.current?.contains(e.target)) return;
+      setAbierto(null);
     }
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  }, [abierto]);
 
-  function openPicker(btnRef) {
+  function openPicker(btnRef, tipo) {
+    if (abierto === tipo) { setAbierto(null); return; }
     const rect = btnRef?.getBoundingClientRect?.() || wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const W = Math.min(320, window.innerWidth - 16);
-    let left = rect.left;
+    const W = Math.min(POPUP[tipo].ancho, window.innerWidth - 16);
+    let left = tipo === "hora" ? rect.right - W : rect.left;
     if (left + W > window.innerWidth - 8) left = window.innerWidth - W - 8;
     if (left < 8) left = 8;
     let top = rect.bottom + 10;
-    const H = ITEM_H * VISIBLE + 2;
+    const H = POPUP[tipo].alto;
     if (top + H > window.innerHeight - 12) top = Math.max(8, rect.top - H - 10);
     setPos({ top, left, width: W });
-    setOpen(s => !s);
+    setAbierto(tipo);
   }
 
   // Mismo campo que el resto de la app: superficie translúcida sin borde.
@@ -184,6 +182,7 @@ export default function DateTimePicker({ date, time, onChange, minDate, minTime,
 
   const dateFmt = parseDateLabel(date);
   const timeFmt = parseTimeLabel(time);
+  const etiquetaCol = { flex: 1, textAlign: "center", fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em", textTransform: "uppercase" };
 
   return (
     <>
@@ -199,8 +198,9 @@ export default function DateTimePicker({ date, time, onChange, minDate, minTime,
       <div ref={wrapRef} style={{ display: "flex", gap: 10, minWidth: 0 }}>
         <button
           type="button"
-          onClick={(e) => openPicker(e.currentTarget)}
-          style={{ ...triggerStyle(!!date), flex: "1 1 0", overflow: "hidden" }}
+          aria-expanded={abierto === "fecha"}
+          onClick={(e) => openPicker(e.currentTarget, "fecha")}
+          style={{ ...triggerStyle(), flex: "1 1 0", overflow: "hidden" }}
         >
           <span style={{ fontSize: 15, fontWeight: 500, color: date ? "#ffffff" : "var(--tf-faint)", whiteSpace: "nowrap" }}>
             {dateFmt || "Fecha"}
@@ -210,8 +210,9 @@ export default function DateTimePicker({ date, time, onChange, minDate, minTime,
 
         <button
           type="button"
-          onClick={(e) => openPicker(e.currentTarget)}
-          style={{ ...triggerStyle(!!time), flex: "0 1 116px" }}
+          aria-expanded={abierto === "hora"}
+          onClick={(e) => openPicker(e.currentTarget, "hora")}
+          style={{ ...triggerStyle(), flex: "0 1 116px" }}
         >
           <span style={{ fontSize: 15, fontWeight: 500, color: time ? "#ffffff" : "var(--tf-faint)", whiteSpace: "nowrap" }}>
             {timeFmt || "Hora"}
@@ -220,9 +221,8 @@ export default function DateTimePicker({ date, time, onChange, minDate, minTime,
         </button>
       </div>
 
-      {/* Wheel picker popup */}
-      {open && pos && (
-        <div style={{
+      {abierto && pos && (
+        <div ref={popupRef} style={{
           position: "fixed", top: pos.top, left: pos.left, zIndex: 9999,
           width: pos.width,
           background: "rgba(14,16,18,0.88)",
@@ -233,69 +233,56 @@ export default function DateTimePicker({ date, time, onChange, minDate, minTime,
           overflow: "hidden",
           boxShadow: "0 24px 64px rgba(0,0,0,0.7)",
         }}>
-          {/* Column separators label row */}
-          <div style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "8px 0 6px" }}>
-            <div style={{ flex: 2, textAlign: "center", fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Día</div>
-            <div style={{ flex: 1, textAlign: "center", fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Hr</div>
-            <div style={{ flex: 1, textAlign: "center", fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Min</div>
-          </div>
+          {abierto === "fecha" ? (
+              /* Calendario de mes: al elegir un día se cierra. La hora se
+                 conserva (o toma la mínima) y clampToLimit la corrige si el
+                 día elegido es hoy y esa hora ya pasó. */
+              <div className="dtp-calendar">
+                <CalendarioMes
+                  value={date || null}
+                  focusDate={curDate}
+                  min={limit.date}
+                  onChange={(d) => { emit(d, time || limit.time); setAbierto(null); }}
+                />
+              </div>
+            ) : (
+              <>
+                <div style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "8px 0 6px" }}>
+                  <div style={etiquetaCol}>Hr</div>
+                  <div style={etiquetaCol}>Min</div>
+                </div>
 
-          {/* Three-column wheel */}
-          <div style={{ display: "flex" }}>
-            {/* Date column */}
-            <WheelCol
-              flex={2}
-              items={dateOptions}
-              selectedKey={curDate}
-              getKey={i => i.value}
-              getLabel={i => i.label}
-              onChange={d => emit(d, time || limit.time)}
-            />
-            {/* Vertical divider */}
-            <div style={{ width: 1, background: "rgba(255,255,255,0.12)", alignSelf: "stretch", margin: "8px 0" }} />
-            {/* Hour column */}
-            <WheelCol
-              flex={1}
-              items={HOURS}
-              selectedKey={hour ?? HOURS[0]?.value ?? 8}
-              getKey={i => i.value}
-              getLabel={i => i.label}
-              onChange={h => {
-                const m = minuteSnapped ?? 0;
-                emit(curDate, `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`);
-              }}
-            />
-            {/* Vertical divider */}
-            <div style={{ width: 1, background: "rgba(255,255,255,0.12)", alignSelf: "stretch", margin: "8px 0" }} />
-            {/* Minute column */}
-            <WheelCol
-              flex={1}
-              items={MINUTES}
-              selectedKey={minuteSnapped ?? 0}
-              getKey={i => i.value}
-              getLabel={i => i.label}
-              onChange={m => {
-                const h = hour ?? HOURS[0]?.value ?? 8;
-                emit(curDate, `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`);
-              }}
-            />
-          </div>
+                <div style={{ display: "flex" }}>
+                  <WheelCol
+                    flex={1}
+                    items={HOURS}
+                    selectedKey={hour ?? HOURS[0]?.value ?? 8}
+                    getKey={i => i.value}
+                    getLabel={i => i.label}
+                    onChange={h => {
+                      const m = minuteSnapped ?? 0;
+                      emit(curDate, `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`);
+                    }}
+                  />
+                  <div style={{ width: 1, background: "rgba(255,255,255,0.12)", alignSelf: "stretch", margin: "8px 0" }} />
+                  <WheelCol
+                    flex={1}
+                    items={MINUTES}
+                    selectedKey={minuteSnapped ?? 0}
+                    getKey={i => i.value}
+                    getLabel={i => i.label}
+                    onChange={m => {
+                      const h = hour ?? HOURS[0]?.value ?? 8;
+                      emit(curDate, `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`);
+                    }}
+                  />
+                </div>
 
-          {/* Done button */}
-          <div style={{ padding: "10px 16px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              style={{
-                width: "100%", padding: "11px",
-                background: "rgba(52,211,153,0.5)",
-                border: "none", borderRadius: 14,
-                color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer",
-              }}
-            >
-              Listo
-            </button>
-          </div>
+                <div style={{ padding: "10px 12px 12px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                  <BotonListo onClick={() => setAbierto(null)} />
+                </div>
+              </>
+            )}
         </div>
       )}
     </>

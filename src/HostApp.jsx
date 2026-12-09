@@ -41,6 +41,7 @@ import { eventTint } from "./lib/dominantColor.js";
 import { getLocale } from "./lib/i18n.js";
 import TermsUpdateCard from "./components/TermsUpdateCard.jsx";
 import LegalLinks from "./legal/LegalLinks.jsx";
+import { BarraProgreso } from "./lib/astryx.jsx";
 import {
   VERDE_PASTEL_BG,
   VERDE_CORPORATIVO,
@@ -1872,9 +1873,7 @@ function Validate({ event, scopeLabel, code, setCode, result, onCheck, onScan, o
             <span style={{ fontSize: 13, fontWeight: 700, color: "rgba(229,238,255,0.7)" }}>Aforo</span>
             <span style={{ fontSize: 14, fontWeight: 800, color: "#a7f3d0" }}>{capMax != null ? `${total} / ${capMax}` : `${total} inscritos`}</span>
           </div>
-          <div style={{ height: 10, borderRadius: 6, background: "rgba(255,255,255,0.13)", overflow: "hidden" }}>
-            <div style={{ height: "100%", width: `${scanPct}%`, background: "linear-gradient(90deg, #34d399, #6ee7b7)", borderRadius: 6, transition: "width 0.4s" }} />
-          </div>
+          <BarraProgreso valor={scanPct} max={100} alto={10} etiqueta="Escaneados frente al aforo" />
         </div>
       )}
     </div>

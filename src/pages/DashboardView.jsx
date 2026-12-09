@@ -6,6 +6,8 @@ import { useIsDesktop } from "../lib/useMediaQuery.js";
 import "../styles/typeform.css";
 import { coverImgStyle } from "../lib/images.js";
 import { mes } from "../lib/i18n.js";
+import { BarraProgreso, GrupoAvatares } from "../lib/astryx.jsx";
+import { profileKeyFor } from "../../shared/profileFields.js";
 
 // ─── Dashboard del organizador ──────────────────────────────────────────────
 //
@@ -110,11 +112,37 @@ function Seccion({ titulo, accion, children, style }) {
   );
 }
 
-function Barra({ valor, max, color = ACCENT, alto = 6 }) {
-  const p = max > 0 ? Math.min(100, (valor / max) * 100) : 0;
+/** Barra de inscritos (Astryx ProgressBar). Roja desde el 90 % solo si hay
+ *  aforo: sin aforo, `max` es una referencia y llenarla no es un aviso. */
+function Barra({ valor, max, alto = 6, conAforo = false, etiqueta = "Inscritos frente al aforo" }) {
+  return <BarraProgreso valor={valor} max={max} alto={alto} etiqueta={etiqueta} avisarLleno={conAforo} />;
+}
+
+const MAX_CARAS = 5;
+
+/** Nombre del inscrito para sus iniciales: el campo "nombre" del formulario
+ *  (el que el organizador ya ve en su lista) o, si no hay, el correo. Sin
+ *  foto de perfil: la Política no contempla dársela al organizador. */
+function nombreInscrito(ev, r) {
+  const campo = (ev.fields || []).find((f) => profileKeyFor(f) === "name");
+  const v = campo ? r.data?.[campo.id] : null;
+  if (typeof v === "string" && v.trim()) return v.trim();
+  return (r.email || "").split("@")[0] || "?";
+}
+
+/** Últimos inscritos de un evento, con "+N" para el resto (Astryx AvatarGroup). */
+function UltimosInscritos({ ev }) {
+  const regs = ev.registrations || [];
+  if (!regs.length) return null;
+  const ultimos = [...regs].sort((a, b) => Number(b.ts) - Number(a.ts)).slice(0, MAX_CARAS);
   return (
-    <div style={{ height: alto, borderRadius: alto, background: "rgba(255,255,255,0.1)", overflow: "hidden" }}>
-      <div style={{ width: `${p}%`, height: "100%", borderRadius: alto, background: p >= 90 ? "#f87171" : color, transition: "width .4s ease" }} />
+    <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
+      <GrupoAvatares
+        nombres={ultimos.map((r) => nombreInscrito(ev, r))}
+        resto={regs.length - ultimos.length}
+        etiqueta="Últimos inscritos"
+      />
+      <span style={{ fontSize: 13, color: SUB }}>Últimos inscritos</span>
     </div>
   );
 }
@@ -307,7 +335,8 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
               <span style={{ color: SUB }}>Inscritos</span>
               <span style={{ fontWeight: 600 }}>{n}{cap ? <span style={{ color: MUTED, fontWeight: 400 }}> / {cap}</span> : ""}</span>
             </div>
-            <Barra valor={n} max={cap || Math.max(n, 1)} />
+            <Barra valor={n} max={cap || Math.max(n, 1)} conAforo={!!cap} />
+            <UltimosInscritos ev={proximo} />
             <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
               <AccionChica onClick={() => onOpen?.(proximo.id)} icono={<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></>}>Inscritos</AccionChica>
               <AccionChica onClick={() => onShare?.(proximo)} icono={SHARE_PATHS}>Compartir</AccionChica>
@@ -363,7 +392,7 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
                     <span style={{ display: "block", fontSize: 12, color: MUTED, margin: "2px 0 6px" }}>
                       {fechaCorta(fechaDe(e))}{ci ? ` · ${ci} check-ins` : ""}
                     </span>
-                    <Barra valor={n} max={cap || Math.max(...ranking.map((x) => (x.registrations || []).length), 1)} alto={4} />
+                    <Barra valor={n} max={cap || Math.max(...ranking.map((x) => (x.registrations || []).length), 1)} alto={4} conAforo={!!cap} etiqueta="Inscritos" />
                   </span>
                   <span style={{ textAlign: "right", flexShrink: 0, minWidth: 44 }}>
                     <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>{n}</span>

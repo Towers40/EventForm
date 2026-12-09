@@ -132,17 +132,56 @@ body::after {
   flex-direction: column;
 }
 
-.tf-progress {
-  height: 3px;
-  background: rgba(255,255,255,0.12);
-  width: 100%;
+/* ─── Astryx con la piel de Scan In (Ambito en src/components/AstryxPiezas.jsx) ───
+   Sus componentes leen estas variables. Seleccionado/activo en BLANCO con
+   texto negro (regla de la casa): el esmeralda queda para el CTA principal,
+   que sigue siendo nuestro. Progreso en esmeralda ("success"); aforo casi
+   lleno en rojo ("error"). Letra y forma iguales que el resto de la app. */
+.astryx-scope {
+  display: contents;
+  --color-accent: #ffffff;
+  --color-on-accent: #000000;
+  --color-accent-muted: rgba(255,255,255,0.17);
+  --color-text-accent: #ffffff;
+  --color-icon-accent: #ffffff;
+  --focus-outline-color: var(--tf-accent);
+  --color-success: #34d399;
+  --color-error: #f87171;
+  --color-text-success: #34d399; /* relleno de ProgressBar "success" */
+  --color-text-error: #f87171;   /* relleno de ProgressBar "error" */
+  --color-track: rgba(255,255,255,0.1);
+  --color-background-body: transparent;
+  --color-background-surface: var(--tf-surface);
+  --color-background-card: var(--tf-surface);
+  --color-background-popover: var(--tf-sheet);
+  --color-background-muted: rgba(255,255,255,0.1);
+  --color-overlay-hover: rgba(255,255,255,0.08);
+  --color-overlay-pressed: rgba(255,255,255,0.14);
+  --color-border: var(--tf-divider);
+  --color-text-primary: #ffffff;
+  --color-text-secondary: rgba(229,238,255,0.78);
+  --color-text-disabled: rgba(229,238,255,0.36);
+  --color-icon-primary: #ffffff;
+  --color-icon-secondary: rgba(229,238,255,0.56);
+  --font-family-body: var(--font);
+  --font-family-heading: var(--font);
+  --text-body-size: 16px;
+  --text-body-leading: 1.5;
+  --radius-element: 14px;
+  --radius-container: 24px;
+  --size-element-lg: 52px;
 }
 
-.tf-progress-fill {
-  height: 100%;
-  background: var(--tf-accent);
-  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-}
+/* Astryx ProgressBar (BarraProgreso en src/lib/astryx.jsx): el riel es el
+   elemento [role=progressbar], de 8 px por defecto. Estas reglas no van en
+   capa, así que ganan a las de Astryx. */
+.pb-alto-3  [role="progressbar"] { height: 3px; border-radius: 0; }
+.pb-alto-4  [role="progressbar"] { height: 4px; }
+.pb-alto-6  [role="progressbar"] { height: 6px; }
+.pb-alto-10 [role="progressbar"] { height: 10px; }
+
+/* Calendario de Astryx dentro del selector de fecha. */
+.dtp-calendar { padding: 12px 10px 10px; display: flex; justify-content: center; }
 
 .tf-body {
   flex: 1;

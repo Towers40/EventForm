@@ -11,6 +11,7 @@ import AiSuggestPanel from "./AiSuggestPanel.jsx";
 import { useAiSuggestion } from "../lib/useAiSuggestion.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getLocale, mes, dia } from "../lib/i18n.js";
+import { CalendarioMes, BotonListo } from "../lib/astryx.jsx";
 
 // ── Tokens ──────────────────────────────────────────────────────────────────
 // Superficies sólidas sin borde (sistema TapIn, ver src/lib/ds.jsx).
@@ -52,7 +53,6 @@ const VISIBLE = 5;
 
 const MAX_YEAR = 2080;
 const pad2 = (n) => String(n).padStart(2, "0");
-function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); } // m: 1-12
 function addOneHour(t) {
   const [h, m] = String(t || "").split(":").map(Number);
   if (Number.isNaN(h)) return t;
@@ -101,19 +101,18 @@ function WheelCol({ items, selectedKey, getKey, getLabel, onChange, flex }) {
   );
 }
 
+// Fecha en un calendario de mes (Astryx Calendar) y hora en dos ruedas.
+// Se abre dentro de la página, debajo del botón.
 function WheelPanel({ date, time, minDate, minTime, onChange, onClose }) {
   // La cota no es solo el día: si el día elegido es hoy, la hora tampoco puede
   // ser anterior a la actual. Antes solo se acotaba la fecha y se podía crear
   // un evento hoy a una hora ya pasada.
   const limit = resolveLimit({ minDate, minTime });
-  const min = limit.date.split("-").map(Number); // [y, m, d]
-  const now = new Date();
 
   // Selección normalizada a la cota, de una sola vez.
   const bruto = { date: date || limit.date, time: time || (limit.date === date || !date ? limit.time : "08:00") };
   const cur = clampToLimit(bruto, limit);
   const curDate = cur.date;
-  const [sy, sm, sd] = curDate.split("-").map(Number);
 
   const hour   = parseInt(cur.time.split(":")[0], 10);
   const minRaw = parseInt(cur.time.split(":")[1], 10);
@@ -124,60 +123,40 @@ function WheelPanel({ date, time, minDate, minTime, onChange, onClose }) {
   const HOURS = hoursFor(curDate, limit);
   const MINUTES = minutesFor(curDate, hour, limit);
 
-  // Build column ranges, respecting minDate as a lower bound.
-  const minY = min[0];
-  const years = [];
-  for (let y = minY; y <= MAX_YEAR; y++) years.push({ value: y, label: String(y) });
-
-  const monthStart = (min && sy === min[0]) ? min[1] : 1;
-  const months = [];
-  for (let m = monthStart; m <= 12; m++) months.push({ value: m, label: mes(m - 1, "short", MONTHS_ES) });
-
-  const dayStart = (min && sy === min[0] && sm === min[1]) ? min[2] : 1;
-  const days = [];
-  for (let d = dayStart; d <= daysInMonth(sy, sm); d++) days.push({ value: d, label: String(d) });
-
-  // Normalize a (y, m, d) selection back into a valid, in-range date string.
-  const emit = (y, m, d) => {
-    const mStart = (y === min[0]) ? min[1] : 1;
-    const mm = Math.max(m, mStart);
-    const dStart = (y === min[0] && mm === min[1]) ? min[2] : 1;
-    const dd = Math.min(Math.max(d, dStart), daysInMonth(y, mm));
-    // Al pasar a hoy con una hora de la mañana elegida, la hora también se
-    // corrige: si no, quedaría en el pasado sin que el usuario lo tocara.
-    onChange(clampToLimit({ date: `${y}-${pad2(mm)}-${pad2(dd)}`, time: curTime }, limit));
-  };
-
   // Auto-select the default date (today / min) on open so "hoy" needs no scrolling.
   useEffect(() => {
     if (!date) onChange({ date: curDate, time: curTime });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const etiquetaCol = { flex: 1, textAlign: "center", fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em", textTransform: "uppercase" };
+
   return (
     <div style={{ borderRadius: 18, overflow: "hidden", background: "var(--tf-sheet)", border: "1px solid rgba(255,255,255,0.1)", margin: "8px 0 0" }}>
-      <div style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "8px 0 6px" }}>
-        {[["Día",0.8],["Mes",1.2],["Año",1.2],["Hr",0.8],["Min",0.8]].map(([lbl, f]) => (
-          <div key={lbl} style={{ flex: f, textAlign: "center", fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em", textTransform: "uppercase" }}>{lbl}</div>
-        ))}
+      {/* Al cambiar de día la hora se conserva; clampToLimit la sube si el
+          día elegido es hoy y esa hora ya pasó. */}
+      <div className="dtp-calendar">
+        <CalendarioMes
+          value={curDate}
+          focusDate={curDate}
+          min={limit.date}
+          max={`${MAX_YEAR}-12-31`}
+          onChange={(d) => onChange(clampToLimit({ date: d, time: curTime }, limit))}
+        />
+      </div>
+      <div style={{ display: "flex", borderTop: "1px solid rgba(255,255,255,0.06)", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "8px 0 6px" }}>
+        <div style={etiquetaCol}>Hr</div>
+        <div style={etiquetaCol}>Min</div>
       </div>
       <div style={{ display: "flex" }}>
-        <WheelCol key={`d-${sy}-${sm}`} flex={0.8} items={days} selectedKey={sd} getKey={i => i.value} getLabel={i => i.label}
-          onChange={d => emit(sy, sm, d)} />
-        <WheelCol key={`m-${sy}`} flex={1.2} items={months} selectedKey={sm} getKey={i => i.value} getLabel={i => i.label}
-          onChange={m => emit(sy, m, sd)} />
-        <WheelCol key="y" flex={1.2} items={years} selectedKey={sy} getKey={i => i.value} getLabel={i => i.label}
-          onChange={y => emit(y, sm, sd)} />
-        <div style={{ width: 1, background: "rgba(255,255,255,0.12)", margin: "8px 0" }} />
-        <WheelCol key="h" flex={0.8} items={HOURS} selectedKey={hour} getKey={i => i.value} getLabel={i => i.label}
+        <WheelCol key="h" flex={1} items={HOURS} selectedKey={hour} getKey={i => i.value} getLabel={i => i.label}
           onChange={h => onChange(clampToLimit({ date: curDate, time: `${pad2(h)}:${pad2(minute)}` }, limit))} />
-        <WheelCol key="mi" flex={0.8} items={MINUTES} selectedKey={minute} getKey={i => i.value} getLabel={i => i.label}
+        <div style={{ width: 1, background: "rgba(255,255,255,0.12)", margin: "8px 0" }} />
+        <WheelCol key="mi" flex={1} items={MINUTES} selectedKey={minute} getKey={i => i.value} getLabel={i => i.label}
           onChange={m => onChange(clampToLimit({ date: curDate, time: `${pad2(hour)}:${pad2(m)}` }, limit))} />
       </div>
-      <div style={{ padding: "10px 16px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-        <button type="button" onClick={onClose} style={{ width: "100%", padding: 11, background: "rgba(52,211,153,0.3)", border: "none", borderRadius: 14, color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
-          Listo
-        </button>
+      <div style={{ padding: "10px 12px 12px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+        <BotonListo onClick={onClose} />
       </div>
     </div>
   );
@@ -225,6 +204,9 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
 
   const [startPicker, setStartPicker] = useState(false);
   const [endPicker,   setEndPicker]   = useState(false);
+  // Adelanta la descarga del calendario (Astryx va en su propio trozo) para
+  // que al abrir la fecha ya esté listo.
+  useEffect(() => { import("./AstryxPiezas.jsx"); }, []);
   const [showLocModal,setShowLocModal]= useState(false);
   const [showDesc,    setShowDesc]    = useState(false);
   const [showPrice,   setShowPrice]   = useState(false);

@@ -13,6 +13,7 @@ import DateTimePicker from "./DateTimePicker.jsx";
 import PosterMarquee from "./PosterMarquee.jsx";
 import CreateEventForm from "./CreateEventForm.jsx";
 import LegalLinks from "../legal/LegalLinks.jsx";
+import { BarraProgreso } from "../lib/astryx.jsx";
 
 // Longitud del código de verificación (debe coincidir con el servidor).
 const CODE_LEN = 6;
@@ -548,9 +549,7 @@ export default function OnboardingFlow({ onDraftReady }) {
       )}
 
       {phase > 0 && (
-        <div className="tf-progress">
-          <div className="tf-progress-fill" style={{ width: `${progressPct}%` }} />
-        </div>
+        <BarraProgreso valor={progressPct} max={100} alto={3} etiqueta="Progreso del registro" />
       )}
 
       <div
