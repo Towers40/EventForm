@@ -213,7 +213,12 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   const [eventsError, setEventsError] = useState(null);
   const [crmFilter, setCrmFilter] = useState("todos"); // con qué filtro abrir Inscritos
   const [shareEv, setShareEv] = useState(null);
-  const [evId, setEvId] = useState(null);
+  // En el Dashboard, evId es el evento elegido; se retoma del historial si
+  // HostApp se monta de nuevo al volver con "atrás".
+  const [evId, setEvId] = useState(() => {
+    const st = typeof window !== "undefined" ? window.history.state : null;
+    return !_hasDraft && st?.efView === "stats" ? st.efEvId ?? null : null;
+  });
   const [regId, setRegId] = useState(null);
   const [editFid, setEditFid] = useState(null);
   const [form, setForm] = useState({});
@@ -222,6 +227,9 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   const [vResult, setVResult] = useState(null);
   const [createReturn, setCreateReturn] = useState("inicio");
   const [accountReturn, setAccountReturn] = useState("inicio");
+  // A dónde vuelven Inscritos y Escanear: null = Mis eventos; desde el
+  // Dashboard, { v: "stats", id } con el evento que estaba elegido.
+  const [crmReturn, setCrmReturn] = useState(null);
   const [avatarUrl, setAvatarUrl] = useState(() => {
     try { return localStorage.getItem("ef_avatar") || null; } catch { return null; }
   });
@@ -330,11 +338,13 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   // ── Historial del navegador: cada cambio de `view` es un "paso" navegable.
   // Así, el botón atrás del navegador (o el gesto/botón atrás en móvil) regresa
   // al paso anterior dentro de la app en vez de salir de /app o no hacer nada.
-  const pushHistory = (v, id = null) => {
+  // `volver`: el paso se abre encima del anterior y su flecha de volver hace
+  // "atrás" en el historial (Dashboard → evento → Inscritos → evento → todos).
+  const pushHistory = (v, id = null, volver = false) => {
     try {
       const cur = window.history.state;
       if (cur && cur.efView === v && (cur.efEvId ?? null) === (id ?? null)) return;
-      window.history.pushState({ efView: v, efEvId: id ?? null }, "");
+      window.history.pushState({ efView: v, efEvId: id ?? null, ...(volver ? { efVolver: true } : {}) }, "");
     } catch { /* noop (SSR / navegador sin history API) */ }
   };
 
@@ -358,7 +368,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const go = (v, id = null) => {
+  const go = (v, id = null, volver = false) => {
     if (view === "builder" && draft) saveDraftToEvents(draft);
     setView(v);
     setEvId(id);
@@ -367,15 +377,35 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
     setVCode("");
     setForm({});
     setErrors({});
-    pushHistory(v, id);
+    pushHistory(v, id, volver);
   };
 
-  const openValidate = (id = null) => {
+  // Dashboard: ver las métricas de un evento es un paso del historial, así
+  // "atrás" (flecha, botón del navegador o gesto del móvil) vuelve a todos los
+  // eventos del Dashboard en vez de a la pantalla anterior. Cambiar de un
+  // evento a otro no apila pasos.
+  const elegirEnDashboard = (id) => {
+    const cur = window.history.state;
+    const enEvento = cur?.efView === "stats" && cur.efEvId;
+    if (id) {
+      setEvId(id);
+      try {
+        if (enEvento) window.history.replaceState({ ...cur, efEvId: id }, "");
+        else window.history.pushState({ efView: "stats", efEvId: id, efVolver: true }, "");
+      } catch { /* noop */ }
+    } else if (enEvento && cur.efVolver) {
+      window.history.back();
+    } else {
+      go("stats");
+    }
+  };
+
+  const openValidate = (id = null, volver = false) => {
     setEvId(id);
     setView("validate");
     setVResult(null);
     setVCode("");
-    pushHistory("validate", id);
+    pushHistory("validate", id, volver);
     // Trae las inscripciones más recientes para que el escáner las encuentre.
     refreshEvents();
   };
@@ -663,12 +693,16 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   const confirmReg = confirmEv?.registrations.find((r) => r.id === regId);
 
   // Pantallas secundarias: la flecha de volver ocupa el sitio del avatar.
+  // El Dashboard con un evento elegido también lo es (vuelve a todos).
   const SUB_VIEWS = ["create_wizard", "builder", "crm", "validate", "mi_cuenta", "detail", "register", "confirm", "admin", "admin_evento"];
-  const showBack = SUB_VIEWS.includes(view);
+  const dashConEvento = view === "stats" && !!evId && events.some((e) => e.id === evId && !e.isDraft);
+  const showBack = SUB_VIEWS.includes(view) || dashConEvento;
   const goBack = () => {
+    if (window.history.state?.efVolver) return window.history.back();
+    if (view === "stats") return go("stats");
     if (view === "create_wizard") return go(createReturn || "inicio");
     if (view === "mi_cuenta") return go(accountReturn || "inicio");
-    if (view === "crm" || view === "validate") return go("mis_eventos");
+    if (view === "crm" || view === "validate") return crmReturn ? go(crmReturn.v, crmReturn.id) : go("mis_eventos");
     if (view === "admin_evento") return go("admin");
     if (view === "admin") return go("mi_cuenta");
     // El resto vuelve por el historial (lo gestiona el listener de popstate).
@@ -818,9 +852,9 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
             error={eventsError}
             onRetry={refreshEvents}
             onNew={startNew}
-            onOpen={(id, filtro = "todos") => { setCrmFilter(filtro); go("crm", id); }}
+            onOpen={(id, filtro = "todos") => { setCrmFilter(filtro); setCrmReturn(null); go("crm", id); }}
             onEdit={editEvent}
-            onValidate={(id) => openValidate(id)}
+            onValidate={(id) => { setCrmReturn(null); openValidate(id); }}
             onDelete={deleteEvent}
             onShare={(ev) => setShareEv(ev)}
             onToggleSoldOut={toggleSoldOut}
@@ -830,9 +864,11 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
           <Suspense fallback={<div className="dash" style={{ minHeight: "70vh" }} aria-busy="true" />}>
           <DashboardView
             events={events}
+            eventoId={evId || ""}
+            onElegir={elegirEnDashboard}
             onNew={startNew}
-            onOpen={(id, filtro = "todos") => { setCrmFilter(filtro); go("crm", id); }}
-            onValidate={(id) => openValidate(id)}
+            onOpen={(id, filtro = "todos") => { setCrmFilter(filtro); setCrmReturn({ v: "stats", id: evId }); go("crm", id, true); }}
+            onValidate={(id) => { setCrmReturn({ v: "stats", id: evId }); openValidate(id, true); }}
             onShare={(ev) => setShareEv(ev)}
           />
           </Suspense>

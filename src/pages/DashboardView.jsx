@@ -278,9 +278,10 @@ function Vuelven({ datos }) {
 }
 
 // ── Vista ───────────────────────────────────────────────────────────────────
-export default function DashboardView({ events = [], onNew, onOpen, onValidate, onShare }) {
+// El evento elegido (eventoId, "" = todos) lo guarda HostApp en el historial:
+// así "atrás" vuelve a todos los eventos y no a la pantalla anterior.
+export default function DashboardView({ events = [], eventoId = "", onElegir, onNew, onOpen, onValidate, onShare }) {
   const [periodo, setPeriodo] = useState("todos");     // proximos | pasados | todos
-  const [eventoId, setEventoId] = useState("");         // "" = todos
   const [rango, setRango] = useState(30);               // días del gráfico
   const escritorio = useIsDesktop();
   const hoy = hoyISO();
@@ -296,6 +297,10 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
   // Si el evento elegido sale del periodo, se vuelve a "Todos".
   const elegido = enPeriodo.find((e) => e.id === eventoId) || null;
   const alcance = useMemo(() => (elegido ? [elegido] : enPeriodo), [elegido, enPeriodo]);
+  const cambiarPeriodo = (k) => {
+    setPeriodo(k);
+    if (elegido && k !== "todos" && (k === "proximos") !== esProximo(elegido, hoy)) onElegir?.("");
+  };
 
   const m = useMemo(() => {
     const regs = alcance.flatMap((e) => e.registrations || []);
@@ -439,7 +444,7 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
               const cap = getCapacityMax(e.capacity, e);
               const ci = (e.registrations || []).filter((r) => r.used).length;
               return (
-                <button key={e.id} type="button" className="ef-hover-fill" onClick={() => { setEventoId(e.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                <button key={e.id} type="button" className="ef-hover-fill" onClick={() => { onElegir?.(e.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                   style={{
                     display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
                     padding: "11px 6px", border: "none", borderRadius: 12, cursor: "pointer", background: "transparent", color: TEXT,
@@ -480,12 +485,12 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
       <div className="dash-filtros">
       <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10, paddingBottom: 2 }}>
         {[["todos", "Todos"], ["proximos", "Próximos"], ["pasados", "Pasados"]].map(([k, l]) => (
-          <Pildora key={k} activa={periodo === k} onClick={() => setPeriodo(k)}>{l}</Pildora>
+          <Pildora key={k} activa={periodo === k} onClick={() => cambiarPeriodo(k)}>{l}</Pildora>
         ))}
       </div>
       <label className="dash-select" style={{ position: "relative", display: "block", marginBottom: 18 }}>
         <span className="sr-only" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Evento</span>
-        <select value={elegido ? elegido.id : ""} onChange={(e) => setEventoId(e.target.value)}
+        <select value={elegido ? elegido.id : ""} onChange={(e) => onElegir?.(e.target.value)}
           style={{
             width: "100%", height: 48, padding: "0 44px 0 16px", borderRadius: 14, border: "none",
             background: "var(--tf-field)", color: TEXT, fontSize: 15.5, fontWeight: 500,
@@ -549,7 +554,7 @@ export default function DashboardView({ events = [], onNew, onOpen, onValidate, 
       )}
 
       {elegido && (
-        <button type="button" className="soft-btn soft-btn-ghost" style={{ width: "100%", marginTop: 4 }} onClick={() => setEventoId("")}>
+        <button type="button" className="soft-btn soft-btn-ghost" style={{ width: "100%", marginTop: 4 }} onClick={() => onElegir?.("")}>
           Ver todos los eventos
         </button>
       )}

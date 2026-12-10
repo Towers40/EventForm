@@ -85,6 +85,9 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   evento, misma persona = mismo correo; celdas en un solo tono esmeralda). Se
   probó un rediseño con embudo, ciudad/edad y tabla (plantillas de Astryx) y se
   descartó (dic 2026): no volver a meterlo sin que se pida.
+  El evento elegido vive en `evId` de HostApp y es un paso del historial
+  (`elegirEnDashboard`, marca `efVolver`): "atrás" vuelve a todos los eventos,
+  no a Inicio; Inscritos/Escanear abiertos desde aquí vuelven al Dashboard.
 * **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
   ni IP, ni cuenta, ni cookie). Lo suma `POST /api/public/events/:slug/view`
   desde `/e/:slug`, una vez por pestaña (en memoria), sin contar al organizador.
