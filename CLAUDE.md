@@ -63,6 +63,11 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   `GradientWaves.jsx`, de React Bits) fijas detrás de todas las rutas (z-index −1,
   entre `body::before` y `body::after`) y sin toques; con ratón la cámara sigue al
   cursor. Sin WebGL2 o con "reducir movimiento" queda negro o quieto.
+  Es lo más caro de la app (pinta la pantalla entera y obliga a rehacer los
+  desenfoques de encima): va a 30 fps en calma, a ritmo completo solo mientras
+  la cámara se mueve, y se para mientras se desplaza la página. No subirle
+  calidad/dpr ni quitar esa pausa. Nada de variables CSS en `<html>` que
+  cambien con el scroll (recalculan los estilos de toda la página).
   Componentes de React Bits/shadcn: bajar la variante **JS-CSS** y copiarla a mano
   (estilos inline); nunca `shadcn init`, que mete Tailwind y reescribe el CSS.
 * **Astryx** (`@astryxdesign/core`, de Meta) solo en: Calendar (fecha en Crear

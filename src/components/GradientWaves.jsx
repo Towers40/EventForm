@@ -15,6 +15,14 @@ const SWELL_WIDTH = 8;
 const INTRO_SECONDS = 2.6;
 const CAMERA_HEIGHT = 30;
 const QUALITY = { low: 56, medium: 84, high: 120 };
+// Ritmo (Scan In): las olas van despacio, así que a 30 fotogramas por segundo
+// se ven igual que a 60 o 120 y la GPU dibuja la pantalla entera la mitad o la
+// cuarta parte de veces (los móviles de 120 Hz pedían 120). Mientras la cámara
+// sigue al ratón o entra la intro, ritmo completo para que el giro sea suave.
+const FRAME_MS = 1000 / 30;
+// Al desplazar la página el fondo se queda quieto y la GPU queda para el
+// scroll y los desenfoques de las tarjetas. Sigue al soltar, sin salto.
+const SCROLL_PAUSE_MS = 150;
 
 const VERTEX = `#version 300 es
 in vec2 aPosition;
@@ -418,7 +426,9 @@ export default function GradientWaves({
       steer: [0, 0],
       swells: [],
       quiet: 0,
-      seen: null
+      seen: null,
+      transient: true,
+      pauseUntil: 0
     };
 
     const fit = () => {
@@ -514,6 +524,15 @@ export default function GradientWaves({
     const tick = now => {
       state.raf = 0;
       if (!state.visible || document.hidden) return;
+      if (now < state.pauseUntil) {
+        state.last = now; // el tiempo no avanza: al seguir no hay salto
+        state.raf = requestAnimationFrame(tick);
+        return;
+      }
+      if (!state.transient && state.last && now - state.last < FRAME_MS - 2) {
+        state.raf = requestAnimationFrame(tick);
+        return;
+      }
       const s = settingsRef.current;
       const dt = state.last ? Math.min((now - state.last) / 1000, 0.1) : 0;
       state.last = now;
@@ -541,6 +560,7 @@ export default function GradientWaves({
 
       const still = s.paused || reduced;
       const transient = moving || turning || state.swells.length > 0 || introProgress(s, reduced) < 1;
+      state.transient = transient;
       if (state.seen !== s || transient || !still) state.quiet = 0;
       else state.quiet += 1;
       state.seen = s;
@@ -601,6 +621,10 @@ export default function GradientWaves({
       wake();
     };
 
+    const onScroll = () => {
+      state.pauseUntil = performance.now() + SCROLL_PAUSE_MS;
+    };
+
     const visibility = new IntersectionObserver(entries => {
       state.visible = entries.some(entry => entry.isIntersecting);
       wake();
@@ -610,6 +634,7 @@ export default function GradientWaves({
     sizes.observe(container);
     measure();
     document.addEventListener('visibilitychange', wake);
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown);
     document.documentElement.addEventListener('pointerleave', onLeave);
@@ -619,6 +644,7 @@ export default function GradientWaves({
       cancelAnimationFrame(state.raf);
       wakeRef.current = null;
       document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('scroll', onScroll, { capture: true });
       visibility.disconnect();
       sizes.disconnect();
       window.removeEventListener('pointermove', onMove);

@@ -47,7 +47,7 @@ function PillSelect({ field, value, onChange }) {
               fontWeight: active ? 700 : 400,
               fontSize: 14,
               cursor: "pointer",
-              transition: "all 0.15s",
+              transition: "background-color 0.15s, border-color 0.15s, color 0.15s", // sin "all": animaba el grosor y con él el ancho
             }}
           >
             {opt}
@@ -83,7 +83,7 @@ function PillMultiSelect({ field, value, onChange }) {
               fontWeight: active ? 700 : 400,
               fontSize: 14,
               cursor: "pointer",
-              transition: "all 0.15s",
+              transition: "background-color 0.15s, border-color 0.15s, color 0.15s",
             }}
           >
             {active ? "✓ " : ""}{opt}

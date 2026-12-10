@@ -85,7 +85,6 @@ body {
 
   --h-weight: 600;
   --h-letter: -0.02em;
-  --scroll-tint:  0; /* 0–1, lo actualiza src/lib/scrollTint.js al desplazarse */
   color-scheme: dark;
 }
 
