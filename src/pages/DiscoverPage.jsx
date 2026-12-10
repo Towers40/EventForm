@@ -4,7 +4,7 @@ import { CONTACT_EMAIL, ScanInLogo } from "../lib/brand.jsx";
 import { DISCOVER_CATEGORIES } from "../lib/categories.js";
 import { CAT_ICONS, CategoryIcon, CalendarIcon } from "../lib/categoryIcons.jsx";
 import EventCard from "../components/EventCard.jsx";
-import { IcoAlert, IcoSearch } from "../components/ui.jsx";
+import { IcoAlert, IcoSearch, IcoX } from "../components/ui.jsx";
 import CategoryCarousel from "../components/CategoryCarousel.jsx";
 import LegalLinks from "../legal/LegalLinks.jsx";
 
@@ -250,13 +250,9 @@ export default function DiscoverPage({ embedded = false }) {
                 </span>
               )}
               {filtrando && (
-                <button
-                  type="button"
-                  className="ef-hover-fill"
-                  onClick={limpiarFiltros}
-                  style={{ background: "transparent", color: "#34d399", border: "1px solid #34d399", borderRadius: 22, padding: "5px 12px", fontSize: 12, cursor: "pointer", fontWeight: 600 }}
-                >
-                  × Quitar filtros
+                <button type="button" className="ef-limpiar" onClick={limpiarFiltros}>
+                  <span className="ef-limpiar-txt">Quitar filtros</span>
+                  <span className="ef-limpiar-x"><IcoX size={17} stroke={2.4} /></span>
                 </button>
               )}
             </div>

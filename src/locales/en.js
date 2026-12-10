@@ -634,6 +634,7 @@ export default {
   "Todas": "All",
   "¿Dónde?": "Where?",
   "Próximos eventos": "Upcoming events",
+  "Quitar filtros": "Clear filters",
   "Cargando eventos…": "Loading events…",
   "No se pudo cargar los eventos.": "Couldn't load the events.",
   "No hay eventos con esos filtros.": "No events match those filters.",

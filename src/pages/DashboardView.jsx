@@ -247,7 +247,7 @@ function Vuelven({ datos }) {
       <p className="dash-nota">De quienes se inscribieron a cada evento, cuántos se inscribieron también a los siguientes.</p>
       <div className="dash-tabla">
         <table className="dash-tabla-t" aria-label="Público que vuelve">
-          <colgroup><col /><col style={{ width: 68 }} /><col style={{ width: 52 }} /><col style={{ width: 52 }} /><col style={{ width: 52 }} /></colgroup>
+          <colgroup><col /><col style={{ width: 68 }} /><col style={{ width: 48 }} /><col style={{ width: 48 }} /><col style={{ width: 48 }} /></colgroup>
           <thead>
             <tr>
               <th scope="col">Evento</th>
@@ -444,7 +444,7 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
               const cap = getCapacityMax(e.capacity, e);
               const ci = (e.registrations || []).filter((r) => r.used).length;
               return (
-                <button key={e.id} type="button" className="ef-hover-fill" onClick={() => { onElegir?.(e.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                <button key={e.id} type="button" className="ef-hover-fill" onClick={() => { onElegir?.(e.id); window.scrollTo(0, 0); }}
                   style={{
                     display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
                     padding: "11px 6px", border: "none", borderRadius: 12, cursor: "pointer", background: "transparent", color: TEXT,
@@ -554,7 +554,7 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
       )}
 
       {elegido && (
-        <button type="button" className="soft-btn soft-btn-ghost" style={{ width: "100%", marginTop: 4 }} onClick={() => onElegir?.("")}>
+        <button type="button" className="soft-btn soft-btn-ghost" style={{ width: "100%", marginTop: 4 }} onClick={() => { window.scrollTo(0, 0); onElegir?.(""); }}>
           Ver todos los eventos
         </button>
       )}

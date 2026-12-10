@@ -185,13 +185,15 @@ body::after {
 /* ── Dashboard: "Público que vuelve" (tabla compacta con celdas de calor) ── */
 .dash-nota { font-size: 13px; line-height: 1.45; color: rgba(229, 238, 255, 0.56); margin: -4px 0 12px; }
 .dash-tabla { margin: 0 -6px; overflow-x: auto; }
-.dash-tabla-t { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 330px; }
-.dash-tabla-t th { font-size: 12px; font-weight: 600; color: rgba(229, 238, 255, 0.56); padding: 0 5px 8px; white-space: nowrap; text-align: start; }
-.dash-tabla-t td { padding: 9px 5px; border-top: 1px solid var(--tf-divider); vertical-align: middle; }
+.dash-tabla-t { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 300px; }
+.dash-tabla-t th { font-size: 12px; font-weight: 600; color: rgba(229, 238, 255, 0.56); padding: 0 4px 8px; white-space: nowrap; text-align: start; }
+.dash-tabla-t td { padding: 9px 4px; border-top: 1px solid var(--tf-divider); vertical-align: middle; }
 .dash-celda-ev { display: flex; flex-direction: column; min-width: 0; text-align: left; }
 .dash-celda-tit { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
 .dash-celda-sub { font-size: 12px; color: rgba(229, 238, 255, 0.42); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dash-calor { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 28px; padding: 0 4px; border-radius: 8px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Mismo ancho en todas las columnas y siempre dentro de su celda: con un
+   mínimo más ancho que la columna se salían por la derecha en el móvil. */
+.dash-calor { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; max-width: 40px; height: 28px; padding: 0; border-radius: 8px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dash-calor-vacio { color: rgba(229, 238, 255, 0.3); }
 
 .tf-body {
@@ -902,6 +904,26 @@ h1, h2, h3, .ef-title {
 @keyframes ai-spark { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .ai-shimmer, .ai-spark { animation: none; } }
 
+/* ─── Descubrir: "Quitar filtros" ─────────────────────────────────────────────
+   Botón partido: el filtro activo en blanco (estado seleccionado de la app) y
+   la acción de quitarlo en un cuadrado esmeralda con la X. */
+.ef-limpiar {
+  display: inline-flex; align-items: stretch; flex-shrink: 0;
+  height: 36px; padding: 0; border: none; border-radius: 10px; overflow: hidden;
+  background: #ffffff; color: #000000; cursor: pointer;
+  font: inherit; font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease-out;
+}
+.ef-limpiar:active { transform: scale(0.97); }
+.ef-limpiar-txt { display: inline-flex; align-items: center; padding: 0 12px 0 14px; white-space: nowrap; }
+.ef-limpiar-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; background: var(--tf-accent); color: var(--tf-on-accent);
+  transition: background-color 0.15s;
+}
+.ef-limpiar:active .ef-limpiar-x { background: var(--tf-accent-press); }
+
 /* ─── Táctil: que se sienta como una app instalada ───────────────────────────
    Hover solo con ratón. En el móvil el primer toque deja :hover puesto hasta
    tocar otra cosa (el botón se queda iluminado), así que todos los :hover
@@ -922,6 +944,7 @@ h1, h2, h3, .ef-title {
   .soft-btn.ef-hover-fill:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.08); }
   .ef-pill:hover { background: rgba(255,255,255,0.14); }
   .ef-pill-on:hover { background: #e9edf5; }
+  .ef-limpiar:hover .ef-limpiar-x { background: var(--tf-accent-press); }
   .wbtn:hover .wbtn-text,
   .wbtn:hover .wbtn-text-multi { animation: wbtn-shine 1.6s ease-in-out forwards; }
 }

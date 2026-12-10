@@ -639,6 +639,7 @@ export default {
   "Todas": "Todas",
   "¿Dónde?": "Onde?",
   "Próximos eventos": "Próximos eventos",
+  "Quitar filtros": "Limpar filtros",
   "Cargando eventos…": "Carregando eventos…",
   "No se pudo cargar los eventos.": "Não foi possível carregar os eventos.",
   "No hay eventos con esos filtros.": "Não há eventos com esses filtros.",
