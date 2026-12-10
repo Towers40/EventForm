@@ -79,19 +79,17 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   también descarga Crear evento. Sus plantillas (`astryx template …`) son de
   Next.js/TS con datos inventados y `recharts`: no ejecutarlas, copiar su
   estructura con piezas propias.
-* **Dashboard** (`DashboardView.jsx`, cargado aparte en HostApp; cálculos en
-  `dashboardDatos.js`): sigue las plantillas de Astryx `dashboard` y
-  `dashboard-cohort-funnel` — cifras, embudo Visitas → Inscritos → Entraron,
-  inscripciones en el tiempo, público (género, ciudad, edad), "público que
-  vuelve" (cohortes por evento, misma persona = mismo correo) y tabla de eventos.
-  Asistencia y "Entraron" solo cuentan eventos que ya empezaron. Colores de
-  datos validados con el script de la skill `dataviz` (género esmeralda/violeta,
-  embudo en rampa de un tono): no cambiarlos a ojo.
+* **Dashboard** (`DashboardView.jsx`, cargado aparte en HostApp): cifras,
+  inscripciones en el tiempo, próximo evento, público (género), "Tus eventos"
+  (con visitas) y **"Público que vuelve"** (`dashboardDatos.js`: cohortes por
+  evento, misma persona = mismo correo; celdas en un solo tono esmeralda). Se
+  probó un rediseño con embudo, ciudad/edad y tabla (plantillas de Astryx) y se
+  descartó (dic 2026): no volver a meterlo sin que se pida.
 * **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
   ni IP, ni cuenta, ni cookie). Lo suma `POST /api/public/events/:slug/view`
   desde `/e/:slug`, una vez por pestaña (en memoria), sin contar al organizador.
   Solo sale en `GET /api/events` (anfitrión); nunca en el `payload` ni en la
-  página pública. El embudo compara visitas con inscritos del mismo periodo.
+  página pública. Se ve en "Tus eventos" del Dashboard (cuenta desde dic 2026).
 * **Tipografía Onest** (Google Fonts, variable): titulares 600 con tracking
   negativo (`-0.02em` a `-0.035em`), alineados a la izquierda; jerarquía por tamaño.
 * **Sin emojis en ninguna parte** (ni en correos): todo símbolo es un icono de
