@@ -393,24 +393,16 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
         if (enEvento) window.history.replaceState({ ...cur, efEvId: id }, "");
         else window.history.pushState({ efView: "stats", efEvId: id, efVolver: true }, "");
       } catch { /* noop */ }
-    } else if (enEvento && cur.efVolver) {
-      // Desde los controles del propio Dashboard (Próximos/Pasados, "Todos",
-      // "Ver todos los eventos") se vuelve sin que el navegador restaure el
-      // scroll de antes: si no, la página saltaba hasta donde estaba "Tus
-      // eventos" al elegir el evento. La flecha y el gesto de volver sí lo
-      // restauran (van por goBack / el navegador, no por aquí).
-      // El navegador restaura después del popstate, de un salto: se deshace en
-      // el mismo evento de scroll (antes de pintar, así no parpadea). Si lo
-      // primero que llega es un desplazamiento pequeño, es el dedo: se suelta.
-      const y = window.scrollY;
-      const soltar = () => window.removeEventListener("scroll", fijar, true);
-      function fijar() {
-        if (Math.abs(window.scrollY - y) > 40) window.scrollTo(0, y);
-        soltar();
-      }
-      window.addEventListener("scroll", fijar, { capture: true, passive: true });
-      setTimeout(soltar, 800);
-      window.history.back();
+    } else if (enEvento) {
+      // Quitar el evento desde el propio Dashboard (Próximos/Pasados, "Todos",
+      // "Ver todos los eventos") reescribe este paso en vez de volver atrás.
+      // Volver atrás hacía que el navegador restaurara el scroll de cuando se
+      // eligió el evento (la página saltaba, sobre todo en el iPhone) y gastaba
+      // el paso: después, el gesto de volver sacaba del Dashboard. Así, atrás
+      // sigue llevando al Dashboard de antes de entrar al evento. La flecha y
+      // el gesto de volver desde el evento van por goBack / el navegador.
+      setEvId(null);
+      try { window.history.replaceState({ efView: "stats", efEvId: null }, ""); } catch { /* noop */ }
     } else {
       go("stats");
     }

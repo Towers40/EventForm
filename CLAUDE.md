@@ -93,6 +93,10 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   El evento elegido vive en `evId` de HostApp y es un paso del historial
   (`elegirEnDashboard`, marca `efVolver`): "atrás" vuelve a todos los eventos,
   no a Inicio; Inscritos/Escanear abiertos desde aquí vuelven al Dashboard.
+  Quitar el evento desde el propio Dashboard (Próximos/Pasados, "Todos", "Ver
+  todos") **reescribe** ese paso (`replaceState`), nunca `history.back()`: con
+  back la página saltaba (el navegador restaura el scroll) y el gesto de volver
+  sacaba del Dashboard.
 * **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
   ni IP, ni cuenta, ni cookie). Lo suma `POST /api/public/events/:slug/view`
   desde `/e/:slug`, una vez por pestaña (en memoria), sin contar al organizador.
@@ -143,6 +147,12 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   de texto a **16 px mínimo** (con menos, el iPhone hace zoom). Barras fijas
   arriba llevan `ef-safe-top`; lo fijo abajo, `env(safe-area-inset-bottom)`
   (raya de inicio y app instalada). Botones sin selección de texto.
+  Ventanas y hojas a pantalla completa: en un portal a `<body>` (el formulario
+  de Crear evento crea un contexto de apilamiento por debajo del encabezado) y
+  nunca más altas que lo visible, con la acción ("Listo") fuera de lo que se
+  desplaza; p. ej. la hoja de fecha `.dtp-hoja`. El autorrelleno del navegador
+  no pinta los campos (regla `:-webkit-autofill` en `typeform.css`); el nombre
+  del evento lleva `autoComplete="off"`.
 * **Móvil vs. ordenador:** mobile-first. Desde 1024 px (`src/styles/desktop.css`
   + `useIsDesktop()` de `src/lib/useMediaQuery.js`) cada pantalla usa columnas:
   Inicio (hero partido, pasos en 4 columnas), Dashboard (KPIs en fila, análisis

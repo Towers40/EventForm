@@ -182,6 +182,71 @@ body::after {
 /* Calendario de Astryx dentro del selector de fecha. */
 .dtp-calendar { padding: 12px 10px 10px; display: flex; justify-content: center; }
 
+/* ── Crear evento: hoja de fecha y hora ──────────────────────────────────────
+   Sube desde abajo como una hoja nativa (centrada desde 640 px). Va en un
+   portal a <body>: dentro del formulario quedaba por debajo del encabezado.
+   Nunca más alta que la parte visible: el cuerpo se desplaza si hace falta y
+   "Listo" (pie) siempre queda a la vista. Sin desenfoque en el fondo: es a
+   pantalla completa encima de las olas (CLAUDE.md, rendimiento). */
+.dtp-hoja-fondo {
+  position: fixed; inset: 0; z-index: 400;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(0, 0, 0, 0.62);
+  animation: dtp-fondo 0.2s ease-out;
+}
+.dtp-hoja {
+  width: 100%; max-width: 440px; box-sizing: border-box;
+  max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px));
+  display: flex; flex-direction: column;
+  /* --tf-sheet sin transparencia: con el 97 % se leía el formulario detrás. */
+  background: rgb(30, 31, 35); border-radius: 24px 24px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: dtp-sube 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.dtp-hoja-titulo {
+  flex-shrink: 0; margin: 0; padding: 18px 20px 2px; text-align: center;
+  font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: #fff;
+}
+.dtp-hoja-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dtp-hoja-pie { flex-shrink: 0; padding: 10px 16px 14px; border-top: 1px solid var(--tf-divider); }
+.dtp-hora { display: flex; align-items: center; padding: 8px 12px; border-top: 1px solid var(--tf-divider); }
+.dtp-hora-sep { flex-shrink: 0; padding: 0 2px 3px; font-size: 20px; font-weight: 700; color: rgba(255, 255, 255, 0.5); }
+/* El calendario ocupa el ancho de la hoja (Astryx lo deja en 7 × 32 px). */
+.dtp-hoja .dtp-calendar { padding: 4px 8px 6px; }
+.dtp-hoja .astryx-calendar { width: 100%; max-width: 400px; box-sizing: border-box; }
+.dtp-hoja .astryx-calendar > div,
+.dtp-hoja .astryx-calendar > div > div { width: 100%; }
+.dtp-hoja .astryx-calendar [role="grid"] { width: 100%; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.dtp-hoja .astryx-calendar [role="gridcell"],
+.dtp-hoja .astryx-calendar [role="columnheader"] { width: auto; justify-content: center; }
+.dtp-hoja .astryx-calendar [role="gridcell"] { height: 38px; }
+.dtp-hoja .astryx-calendar-day { width: 34px; height: 34px; font-size: 15px; }
+/* Pantallas bajas (iPhone SE con las barras de Safari): todo más junto para
+   que la hora no quede debajo de "Listo". */
+@media (max-height: 620px) {
+  .dtp-hoja-titulo { padding-top: 12px; }
+  .dtp-hoja .astryx-calendar { padding-top: 4px; padding-bottom: 4px; }
+  .dtp-hoja .astryx-calendar [role="gridcell"] { height: 32px; }
+  .dtp-hoja .astryx-calendar [role="columnheader"] { height: 26px; }
+  .dtp-hoja .astryx-calendar-day { width: 30px; height: 30px; }
+  .dtp-hora { padding: 4px 12px; }
+  .dtp-hoja-pie { padding: 8px 16px 10px; }
+}
+@keyframes dtp-sube { from { transform: translateY(100%); } }
+@keyframes dtp-fondo { from { opacity: 0; } }
+@keyframes dtp-aparece { from { opacity: 0; transform: scale(0.97); } }
+@media (min-width: 640px) {
+  .dtp-hoja-fondo { align-items: center; padding: 16px; }
+  .dtp-hoja {
+    border-radius: 24px; max-height: calc(100dvh - 32px); padding-bottom: 0;
+    animation: dtp-aparece 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dtp-hoja, .dtp-hoja-fondo { animation: none; }
+}
+
 /* ── Dashboard: "Público que vuelve" (tabla compacta con celdas de calor) ── */
 .dash-nota { font-size: 13px; line-height: 1.45; color: rgba(229, 238, 255, 0.56); margin: -4px 0 12px; }
 .dash-tabla { margin: 0 -6px; overflow-x: auto; }
@@ -923,6 +988,22 @@ h1, h2, h3, .ef-title {
   transition: background-color 0.15s;
 }
 .ef-limpiar:active .ef-limpiar-x { background: var(--tf-accent-press); }
+
+/* ─── Autorrelleno del navegador ───────────────────────────────────────────────
+   Safari pinta el campo autorrellenado de amarillo con texto negro (y Chrome de
+   azul claro), con !important en su hoja de estilos, que el CSS de la app no
+   puede pisar. Una transición sí: deja el fondo propio del campo para siempre
+   y el texto sigue en blanco. Con !important porque los campos llevan su
+   propia transición en línea. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: #fff;
+  caret-color: #fff;
+  transition: background-color 600000s 0s, color 600000s 0s !important;
+}
 
 /* ─── Táctil: que se sienta como una app instalada ───────────────────────────
    Hover solo con ratón. En el móvil el primer toque deja :hover puesto hasta

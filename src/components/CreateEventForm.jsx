@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { coverImgStyle } from "../lib/images.js";
 import LocationSearch from "./LocationSearch.jsx";
 import { SOCIALS, socialUrl } from "../lib/socials.jsx";
@@ -48,8 +49,13 @@ function colorDeHsl(h, intensidad) {
 }
 
 // ── Wheel picker internals ───────────────────────────────────────────────────
-const ITEM_H  = 46;
-const VISIBLE = 5;
+// Tres filas (la elegida en el centro): la hoja de fecha y hora tiene que
+// caber en la parte visible del móvil con las barras de Safari puestas.
+const ITEM_H  = 44;
+const VISIBLE = 3;
+const MEDIO   = Math.floor(VISIBLE / 2);
+// Se desvanecen los bordes de la rueda (vale sobre cualquier fondo).
+const MASCARA_RUEDA = "linear-gradient(to bottom, rgba(0,0,0,0.3), #000 38%, #000 62%, rgba(0,0,0,0.3))";
 
 const MAX_YEAR = 2080;
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -82,27 +88,26 @@ function WheelCol({ items, selectedKey, getKey, getLabel, onChange, flex }) {
 
   return (
     <div style={{ flex: flex || 1, position: "relative", height: ITEM_H * VISIBLE, overflow: "hidden" }}>
-      <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none",
-        background: `linear-gradient(to bottom,rgba(18,20,22,0.92) 0%,rgba(18,20,22,0.4) 22%,transparent 38%,transparent 62%,rgba(18,20,22,0.4) 78%,rgba(18,20,22,0.92) 100%)` }} />
-      <div style={{ position: "absolute", left: 6, right: 6, top: ITEM_H * 2, height: ITEM_H, background: "rgba(255,255,255,0.12)", borderRadius: 14, pointerEvents: "none", zIndex: 1 }} />
+      <div style={{ position: "absolute", left: 4, right: 4, top: ITEM_H * MEDIO, height: ITEM_H, background: "rgba(255,255,255,0.1)", borderRadius: 12, pointerEvents: "none" }} />
       <div ref={ref} onScroll={onScroll} className="ce-wheel"
-        style={{ height: "100%", overflowY: "scroll", scrollSnapType: "y mandatory", scrollbarWidth: "none", msOverflowStyle: "none" }}>
-        <div style={{ height: ITEM_H * 2 }} />
+        style={{ position: "relative", height: "100%", overflowY: "scroll", scrollSnapType: "y mandatory", scrollbarWidth: "none", msOverflowStyle: "none", overscrollBehavior: "contain", WebkitMaskImage: MASCARA_RUEDA, maskImage: MASCARA_RUEDA }}>
+        <div style={{ height: ITEM_H * MEDIO }} />
         {items.map((item, i) => (
           <div key={getKey(item)} style={{ height: ITEM_H, scrollSnapAlign: "center", display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: i === live ? 17 : 14, fontWeight: i === live ? 700 : 400,
-            color: i === live ? "#fff" : "rgba(255,255,255,0.28)", userSelect: "none", transition: "color 0.08s, font-size 0.08s" }}>
+            fontSize: i === live ? 18 : 15, fontWeight: i === live ? 700 : 500, fontVariantNumeric: "tabular-nums",
+            color: i === live ? "#fff" : "rgba(255,255,255,0.4)", userSelect: "none", transition: "color 0.1s" }}>
             {getLabel(item)}
           </div>
         ))}
-        <div style={{ height: ITEM_H * 2 }} />
+        <div style={{ height: ITEM_H * MEDIO }} />
       </div>
     </div>
   );
 }
 
-// Fecha en un calendario de mes (Astryx Calendar) y hora en dos ruedas.
-// Se abre dentro de la página, debajo del botón.
+// Fecha en un calendario de mes (Astryx Calendar) y hora en dos ruedas, dentro
+// de la hoja de fecha (ver `.dtp-hoja` en typeform.css). El cuerpo se desplaza
+// si no cabe; "Listo" va fuera de él para que siempre esté a la vista.
 function WheelPanel({ date, time, minDate, minTime, onChange, onClose }) {
   // La cota no es solo el día: si el día elegido es hoy, la hora tampoco puede
   // ser anterior a la actual. Antes solo se acotaba la fecha y se podía crear
@@ -129,36 +134,32 @@ function WheelPanel({ date, time, minDate, minTime, onChange, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const etiquetaCol = { flex: 1, textAlign: "center", fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em", textTransform: "uppercase" };
-
   return (
-    <div style={{ borderRadius: 18, overflow: "hidden", background: "var(--tf-sheet)", border: "1px solid rgba(255,255,255,0.1)", margin: "8px 0 0" }}>
+    <>
       {/* Al cambiar de día la hora se conserva; clampToLimit la sube si el
           día elegido es hoy y esa hora ya pasó. */}
-      <div className="dtp-calendar">
-        <CalendarioMes
-          value={curDate}
-          focusDate={curDate}
-          min={limit.date}
-          max={`${MAX_YEAR}-12-31`}
-          onChange={(d) => onChange(clampToLimit({ date: d, time: curTime }, limit))}
-        />
+      <div className="dtp-hoja-cuerpo">
+        <div className="dtp-calendar">
+          <CalendarioMes
+            value={curDate}
+            focusDate={curDate}
+            min={limit.date}
+            max={`${MAX_YEAR}-12-31`}
+            onChange={(d) => onChange(clampToLimit({ date: d, time: curTime }, limit))}
+          />
+        </div>
+        <div className="dtp-hora">
+          <WheelCol key="h" flex={1} items={HOURS} selectedKey={hour} getKey={i => i.value} getLabel={i => i.label}
+            onChange={h => onChange(clampToLimit({ date: curDate, time: `${pad2(h)}:${pad2(minute)}` }, limit))} />
+          <span className="dtp-hora-sep" aria-hidden="true">:</span>
+          <WheelCol key="mi" flex={1} items={MINUTES} selectedKey={minute} getKey={i => i.value} getLabel={i => i.label}
+            onChange={m => onChange(clampToLimit({ date: curDate, time: `${pad2(hour)}:${pad2(m)}` }, limit))} />
+        </div>
       </div>
-      <div style={{ display: "flex", borderTop: "1px solid rgba(255,255,255,0.06)", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "8px 0 6px" }}>
-        <div style={etiquetaCol}>Hr</div>
-        <div style={etiquetaCol}>Min</div>
-      </div>
-      <div style={{ display: "flex" }}>
-        <WheelCol key="h" flex={1} items={HOURS} selectedKey={hour} getKey={i => i.value} getLabel={i => i.label}
-          onChange={h => onChange(clampToLimit({ date: curDate, time: `${pad2(h)}:${pad2(minute)}` }, limit))} />
-        <div style={{ width: 1, background: "rgba(255,255,255,0.12)", margin: "8px 0" }} />
-        <WheelCol key="mi" flex={1} items={MINUTES} selectedKey={minute} getKey={i => i.value} getLabel={i => i.label}
-          onChange={m => onChange(clampToLimit({ date: curDate, time: `${pad2(hour)}:${pad2(m)}` }, limit))} />
-      </div>
-      <div style={{ padding: "10px 12px 12px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+      <div className="dtp-hoja-pie">
         <BotonListo onClick={onClose} />
       </div>
-    </div>
+    </>
   );
 }
 
@@ -204,6 +205,12 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
 
   const [startPicker, setStartPicker] = useState(false);
   const [endPicker,   setEndPicker]   = useState(false);
+  useEffect(() => {
+    if (!startPicker && !endPicker) return;
+    const onKey = (e) => { if (e.key === "Escape") { setStartPicker(false); setEndPicker(false); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [startPicker, endPicker]);
   // Adelanta la descarga del calendario (Astryx va en su propio trozo) para
   // que al abrir la fecha ya esté listo.
   useEffect(() => { import("./AstryxPiezas.jsx"); }, []);
@@ -574,8 +581,12 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               prueba una letra y otra. */}
           <div style={{ ...cardStyle, overflow: "visible", position: "relative", display: "flex", alignItems: "center", gap: 8, padding: "6px 8px 6px 16px" }}>
             <div {...eventFontProps(draft.fontId, { extraStyle: { flex: 1, minWidth: 0 } })}>
+              {/* Sin autorrelleno: Safari tomaba "Nombre del evento" por el
+                  nombre de la persona y escribía el suyo (en amarillo). */}
               <input
                 type="text" placeholder="Nombre del evento"
+                name="ef-titulo-evento" autoComplete="off" data-1p-ignore data-lpignore="true"
+                enterKeyHint="next"
                 value={draft.title || ""}
                 onChange={e => up("title", e.target.value)}
                 style={{ width: "100%", boxSizing: "border-box", background: "transparent", border: "none", padding: "12px 0", fontSize: 20 * fuente.headingScale, fontWeight: fuente.headingWeight, color: TEXT, outline: "none", caretColor: ACCENT, letterSpacing: fuente.headingSpacing }}
@@ -694,14 +705,13 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             </button>
           </div>
 
-          {/* ── Date picker modal (centrado, mobile-first) ── */}
-          {(startPicker || endPicker) && (
-            <div
-              onClick={() => { setStartPicker(false); setEndPicker(false); }}
-              style={{ position: "fixed", inset: 0, zIndex: 400, background: "rgba(0,0,0,0.6)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
-            >
-              <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 420, maxHeight: "90dvh", overflowY: "auto", overscrollBehavior: "contain" }}>
-                <p style={{ margin: "0 0 4px", textAlign: "center", fontWeight: 700, fontSize: 15, color: TEXT }}>
+          {/* ── Fecha y hora: hoja que sube desde abajo (centrada en ordenador) ──
+              En un portal a <body>: dentro del formulario quedaba por debajo
+              del encabezado (que tapaba el título) y no cabía en el iPhone. */}
+          {(startPicker || endPicker) && createPortal(
+            <div className="dtp-hoja-fondo" onClick={() => { setStartPicker(false); setEndPicker(false); }}>
+              <div className="dtp-hoja" role="dialog" aria-modal="true" aria-labelledby="dtp-hoja-titulo" onClick={e => e.stopPropagation()}>
+                <p id="dtp-hoja-titulo" className="dtp-hoja-titulo">
                   {startPicker ? "Fecha de inicio" : "Fecha de fin"}
                 </p>
                 {startPicker && (
@@ -727,7 +737,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                     onClose={() => setEndPicker(false)} />
                 )}
               </div>
-            </div>
+            </div>,
+            document.body
           )}
 
           {/* ── Location ── */}
