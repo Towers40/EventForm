@@ -254,7 +254,7 @@ export function CopiedToast({ visible, texto = "Enlace copiado" }) {
   if (!visible) return null;
   return (
     <div style={{
-      position: "fixed", bottom: 96, left: "50%", transform: "translateX(-50%)",
+      position: "fixed", bottom: "calc(96px + env(safe-area-inset-bottom, 0px))", left: "50%", transform: "translateX(-50%)",
       zIndex: 400, background: "var(--tf-sheet)", color: "#6ee7b7",
       border: "1px solid rgba(52,211,153,0.4)", borderRadius: 100,
       padding: "10px 18px", fontSize: 13.5, fontWeight: 700,

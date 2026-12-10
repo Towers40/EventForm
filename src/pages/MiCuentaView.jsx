@@ -364,7 +364,7 @@ export default function MiCuentaView({ onOpenAdmin }) {
               onChange={(e) => { setDeleteConfirmText(e.target.value); setDeleteErr(""); }}
               placeholder="eliminar mi cuenta"
               className="tf-input-line"
-              style={{ marginBottom: 12, fontSize: 14 }}
+              style={{ marginBottom: 12, fontSize: 16 }}
             />
             {deleteErr && (
               <p style={{ color: "#f87171", fontWeight: 700, fontSize: 13, margin: "0 0 12px" }}>

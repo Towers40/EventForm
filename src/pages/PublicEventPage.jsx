@@ -422,7 +422,7 @@ export default function PublicEventPage() {
           aplicación. */}
       <EventTintLayer tinte={tinte} />
       {/* Acciones flotantes: solo iconos, como el resto de la app. */}
-      <div style={{ position: "fixed", top: "calc(14px + var(--ef-top-offset, 0px))", left: 14, right: 14, zIndex: 20, display: "flex", justifyContent: "space-between", pointerEvents: "none" }}>
+      <div style={{ position: "fixed", top: "calc(14px + env(safe-area-inset-top, 0px) + var(--ef-top-offset, 0px))", left: 14, right: 14, zIndex: 20, display: "flex", justifyContent: "space-between", pointerEvents: "none" }}>
         <span style={{ pointerEvents: "auto" }}>
           <IconButton title="Volver" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.href = "/app"; }}>
             <IcoBack />

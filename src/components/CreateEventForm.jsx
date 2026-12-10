@@ -700,7 +700,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               onClick={() => { setStartPicker(false); setEndPicker(false); }}
               style={{ position: "fixed", inset: 0, zIndex: 400, background: "rgba(0,0,0,0.6)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
             >
-              <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 420, maxHeight: "90vh", overflowY: "auto" }}>
+              <div onClick={e => e.stopPropagation()} style={{ width: "100%", maxWidth: 420, maxHeight: "90dvh", overflowY: "auto", overscrollBehavior: "contain" }}>
                 <p style={{ margin: "0 0 4px", textAlign: "center", fontWeight: 700, fontSize: 15, color: TEXT }}>
                   {startPicker ? "Fecha de inicio" : "Fecha de fin"}
                 </p>
@@ -763,7 +763,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                   placeholder="Enlace del evento (Zoom, Meet, Teams…)"
                   value={draft.virtualUrl || ""}
                   onChange={e => up("virtualUrl", e.target.value)}
-                  style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.10)", border: BORDER, borderRadius: 14, padding: "13px 16px", fontSize: 15, color: TEXT, outline: "none", caretColor: ACCENT, fontFamily: "inherit" }}
+                  style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.10)", border: BORDER, borderRadius: 14, padding: "13px 16px", fontSize: 16, color: TEXT, outline: "none", caretColor: ACCENT, fontFamily: "inherit" }}
                 />
               </div>
             )}
@@ -793,7 +793,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                   onChange={e => up("eventDescription", e.target.value)}
                   placeholder="Describe tu evento: qué pasará, para quién es, qué traer…"
                   rows={5} autoFocus
-                  style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: "14px 16px", fontSize: 15, color: TEXT, resize: "vertical", outline: "none", caretColor: ACCENT, lineHeight: 1.5, fontFamily: "inherit" }}
+                  style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: "14px 16px", fontSize: 16, color: TEXT, resize: "vertical", outline: "none", caretColor: ACCENT, lineHeight: 1.5, fontFamily: "inherit" }}
                 />
               </div>
             )}

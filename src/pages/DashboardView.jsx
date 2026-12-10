@@ -493,7 +493,7 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
         <select value={elegido ? elegido.id : ""} onChange={(e) => onElegir?.(e.target.value)}
           style={{
             width: "100%", height: 48, padding: "0 44px 0 16px", borderRadius: 14, border: "none",
-            background: "var(--tf-field)", color: TEXT, fontSize: 15.5, fontWeight: 500,
+            background: "var(--tf-field)", color: TEXT, fontSize: 16, fontWeight: 500,
             appearance: "none", WebkitAppearance: "none", cursor: "pointer",
           }}>
           <option value="">Todos los eventos ({enPeriodo.length})</option>

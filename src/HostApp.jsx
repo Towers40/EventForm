@@ -736,7 +736,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
       className="app-shell"
       style={{
         fontFamily: "system-ui, -apple-system, sans-serif",
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: "transparent",
         color: "#ffffff",
         textAlign: "left",
@@ -747,7 +747,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
           de volver — es donde el pulgar y el ojo la buscan, en vez de dentro
           del contenido. Centro (móvil): el logo. Escritorio: avatar+logo a la
           izquierda y la navegación al centro. */}
-      <nav className={`ef-topbar${["inicio", "stats", "create_wizard", "builder"].includes(view) ? " ef-topbar-open" : ""}`} style={{ background: "rgba(18,20,22,0.82)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", borderBottom: "1px solid rgba(255,255,255,0.08)", padding: "0 20px", height: 60, alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 10, boxShadow: "0 1px 8px rgba(0,0,0,0.4)" }}>
+      <nav className={`ef-topbar ef-safe-top${["inicio", "stats", "create_wizard", "builder"].includes(view) ? " ef-topbar-open" : ""}`} style={{ background: "rgba(18,20,22,0.82)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", borderBottom: "1px solid rgba(255,255,255,0.08)", padding: "0 20px", height: 60, alignItems: "center", gap: 12, position: "sticky", top: 0, zIndex: 10, boxShadow: "0 1px 8px rgba(0,0,0,0.4)" }}>
         <div style={{ justifySelf: "start", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
           {showBack ? (
             <button type="button" className="ef-hover-fill" onClick={goBack} title="Volver" aria-label="Volver"
@@ -960,7 +960,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
 
       {/* ── BARRA INFERIOR LIQUID GLASS ── */}
       {view !== "create_wizard" && (
-        <div className="ef-dock-wrap" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 60, display: "flex", justifyContent: "center", padding: "0 12px 14px", pointerEvents: "none" }}>
+        <div className="ef-dock-wrap" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 60, display: "flex", justifyContent: "center", padding: "0 12px max(14px, env(safe-area-inset-bottom, 0px))", pointerEvents: "none" }}>
           <div className="ef-dock" style={{
             pointerEvents: "auto",
             display: "flex", alignItems: "stretch", gap: 4,
@@ -1230,7 +1230,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
             rows={3}
             style={{
               width: "100%", border: "none", outline: "none", resize: "none",
-              fontSize: 14, color: "rgba(229,238,255,0.5)", lineHeight: 1.7,
+              fontSize: 16, color: "rgba(229,238,255,0.5)", lineHeight: 1.7,
               background: "transparent", boxSizing: "border-box",
             }}
           />
@@ -1437,7 +1437,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
                   <label style={bldLabel}>Pregunta o título del campo</label>
                   <input
                     className="tf-input-line"
-                    style={{ fontSize: 15 }}
+                    style={{ fontSize: 16 }}
                     value={f.label}
                     onChange={(e) => onUpdate(f.id, { label: e.target.value })}
                   />
@@ -1446,7 +1446,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
                   <label style={bldLabel}>Descripción de ayuda (opcional)</label>
                   <input
                     className="tf-input-line"
-                    style={{ fontSize: 14 }}
+                    style={{ fontSize: 16 }}
                     placeholder="Agrega una pista o instrucción…"
                     value={f.description || ""}
                     onChange={(e) => onUpdate(f.id, { description: e.target.value })}
@@ -1459,7 +1459,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
                       <div key={oi} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
                         <input
                           className="tf-input-line"
-                          style={{ flex: 1, fontSize: 14 }}
+                          style={{ flex: 1, fontSize: 16 }}
                           value={opt}
                           onChange={(e) => {
                             const next = [...(f.options || [])];
@@ -1590,6 +1590,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
               <span style={{ fontSize: 14, fontWeight: 700, color: "rgba(229,238,255,0.5)", whiteSpace: "nowrap" }}>COP</span>
               <input
                 type="number"
+                inputMode="numeric"
                 min="0"
                 step="1000"
                 placeholder="Precio de entrada"
@@ -1597,7 +1598,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
                 onChange={e => setDraft(p => ({ ...p, price: e.target.value ? Number(e.target.value) : null }))}
                 style={{
                   flex: 1, border: "1px solid rgba(255,255,255,0.11)", borderRadius: 14,
-                  padding: "11px 14px", fontSize: 14, color: "#ffffff",
+                  padding: "11px 14px", fontSize: 16, color: "#ffffff",
                   background: "rgba(255,255,255,0.11)", outline: "none", fontFamily: "inherit",
                 }}
               />

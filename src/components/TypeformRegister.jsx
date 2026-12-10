@@ -23,7 +23,7 @@ const inputBase = {
   border: "1px solid rgba(255,255,255,0.15)",
   borderRadius: 14,
   color: "#ffffff",
-  fontSize: 15,
+  fontSize: 16, // menos de 16 px y el iPhone hace zoom al tocar el campo
   boxSizing: "border-box",
   outline: "none",
 };

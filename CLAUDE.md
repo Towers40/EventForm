@@ -132,6 +132,12 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
 * **Forma:** tarjetas radio 24, botones 52 px radio 14 (no píldora), campos 56 px
   radio 16. Clases: `.soft-btn-primary` (CTA), `.soft-btn-secondary` (contorno
   blanco), `.soft-btn-ghost` (superficie gris), `.tf-input-line`, `.panel-card`.
+* **Táctil (que se sienta app):** todo `:hover` va dentro del bloque
+  `@media (hover: hover) and (pointer: fine)` al final de `typeform.css` (en el
+  móvil el hover se queda pegado tras tocar); el dedo recibe `:active`. Campos
+  de texto a **16 px mínimo** (con menos, el iPhone hace zoom). Barras fijas
+  arriba llevan `ef-safe-top`; lo fijo abajo, `env(safe-area-inset-bottom)`
+  (raya de inicio y app instalada). Botones sin selección de texto.
 * **Móvil vs. ordenador:** mobile-first. Desde 1024 px (`src/styles/desktop.css`
   + `useIsDesktop()` de `src/lib/useMediaQuery.js`) cada pantalla usa columnas:
   Inicio (hero partido, pasos en 4 columnas), Dashboard (KPIs en fila, análisis

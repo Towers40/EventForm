@@ -159,7 +159,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
 
   return (
     <div role="dialog" aria-modal="true" aria-label={`Entrada: ${ev.title || "evento"}`}
-      style={{ position: "fixed", inset: 0, zIndex: 400, background: "#0b0b0d", overflowY: "auto", WebkitOverflowScrolling: "touch" }}>
+      style={{ position: "fixed", inset: 0, zIndex: 400, background: "#0b0b0d", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch" }}>
       {/* Tinte del evento arriba, como en su página. */}
       <div aria-hidden="true" style={{ position: "absolute", inset: "0 0 auto 0", height: 420, background: tinte ? tinte.glow : "linear-gradient(180deg, rgba(255,255,255,0.14), transparent)", pointerEvents: "none" }} />
 

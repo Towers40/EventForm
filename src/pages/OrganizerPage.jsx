@@ -67,7 +67,7 @@ export default function OrganizerPage() {
   return (
     <div style={{ minHeight: "100dvh", color: "#ffffff", fontFamily: "'Onest', system-ui, -apple-system, sans-serif" }}>
       {/* Barra: volver a donde se venía (normalmente Descubrir) */}
-      <nav style={{
+      <nav className="ef-safe-top" style={{
         padding: "0 16px", height: 56,
         display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center",
         borderBottom: "1px solid rgba(255,255,255,0.08)",

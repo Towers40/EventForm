@@ -282,7 +282,7 @@ h1, h2, h3, .ef-title {
   bottom: 0;
   left: 0;
   right: 0;
-  padding: 16px 20px 24px;
+  padding: 16px 20px max(24px, env(safe-area-inset-bottom, 0px)); /* sobre la raya de inicio del iPhone */
   display: flex;
   gap: 12px;
   align-items: center;
@@ -344,7 +344,7 @@ h1, h2, h3, .ef-title {
   box-sizing: border-box;
 }
 
-.tf-choice:hover { background: var(--tf-surface-2); }
+.tf-choice:active { background: var(--tf-surface-2); }
 .tf-choice.selected {
   border-color: var(--tf-accent);
   background: var(--tf-accent-a);
@@ -525,7 +525,7 @@ h1, h2, h3, .ef-title {
 }
 
 .host-tf-body .tf-choice.selected,
-.host-tf-body .tf-choice:hover {
+.host-tf-body .tf-choice:active {
   border-color: var(--tf-accent-lt);
   background: rgba(52,211,153,0.12);
   color: var(--tf-text);
@@ -546,7 +546,7 @@ h1, h2, h3, .ef-title {
   left: 50%;
   transform: translateX(-50%);
   width: min(720px, 100%);
-  padding: 16px 20px 24px;
+  padding: 16px 20px max(24px, env(safe-area-inset-bottom, 0px)); /* sobre la raya de inicio del iPhone */
   display: flex;
   gap: 12px;
   align-items: center;
@@ -637,10 +637,8 @@ h1, h2, h3, .ef-title {
   border: 1.5px solid rgba(229,238,255,0.9);
 }
 
-.soft-btn-secondary:hover {
-  background: rgba(229,238,255,0.08);
-}
-.soft-btn-primary:hover { background: var(--tf-accent-press); }
+.soft-btn-secondary:active { background: rgba(229,238,255,0.08); }
+.soft-btn-primary:active { background: var(--tf-accent-press); }
 
 /* Texto tornasol (iridiscente): un degradado de tonos pastel que se desliza
    despacio por las letras. Solo para "Descubrir eventos"; no es un color de
@@ -668,7 +666,7 @@ h1, h2, h3, .ef-title {
   background: var(--tf-surface-2);
   color: var(--tf-text);
 }
-.soft-btn-ghost:hover { background: rgba(255,255,255,0.22); }
+.soft-btn-ghost:active { background: rgba(255,255,255,0.22); }
 .soft-btn:disabled, .soft-btn[disabled] {
   background: var(--tf-surface-2);
   color: var(--tf-faint);
@@ -685,14 +683,8 @@ h1, h2, h3, .ef-title {
 .ef-hover-fill {
   transition: box-shadow 0.15s ease, transform 0.1s ease;
 }
-.ef-hover-fill:hover {
-  box-shadow: inset 0 0 0 999px rgba(255,255,255,0.10);
-}
 .ef-hover-fill:active {
   box-shadow: inset 0 0 0 999px rgba(255,255,255,0.16);
-}
-.soft-btn.ef-hover-fill:hover {
-  box-shadow: inset 0 0 0 999px rgba(255,255,255,0.08);
 }
 
 /* ─── Encabezado: escritorio con texto · móvil solo con iconos ────────────────
@@ -759,7 +751,7 @@ h1, h2, h3, .ef-title {
   background: var(--tf-surface-2); color: rgba(229,238,255,0.82);
   transition: background 0.25s ease, color 0.25s ease, padding 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.ef-pill:hover { background: rgba(255,255,255,0.14); }
+.ef-pill:active { background: rgba(255,255,255,0.14); }
 .ef-pill-icon { display: inline-flex; flex-shrink: 0; }
 .ef-pill-label {
   max-width: 0; opacity: 0; margin-left: 0;
@@ -771,7 +763,7 @@ h1, h2, h3, .ef-title {
 /* Abierta: verde de acción con texto oscuro (blanco sobre este verde no llega
    al contraste mínimo de WCAG AA). */
 .ef-pill-on { background: #ffffff; color: #000000; padding: 0 14px; }
-.ef-pill-on:hover { background: #e9edf5; }
+.ef-pill-on:active { background: #e9edf5; }
 .ef-pill-on .ef-pill-label { max-width: 160px; opacity: 1; margin-left: 7px; }
 
 /* Con una píldora abierta el encabezado necesita sitio. Hasta 400px el logo se
@@ -859,9 +851,6 @@ h1, h2, h3, .ef-title {
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
-.wbtn:hover .wbtn-text {
-  animation: wbtn-shine 1.6s ease-in-out forwards;
-}
 
 .wbtn-text-multi {
   display: inline-block;
@@ -871,9 +860,6 @@ h1, h2, h3, .ef-title {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
-}
-.wbtn:hover .wbtn-text-multi {
-  animation: wbtn-shine 1.6s ease-in-out forwards;
 }
 
 /* Carrusel horizontal (entradas múltiples): scroll con snap y sin barra
@@ -916,3 +902,48 @@ h1, h2, h3, .ef-title {
 .ai-spark { animation: ai-spark 1.6s ease-in-out infinite; }
 @keyframes ai-spark { 0%, 100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .ai-shimmer, .ai-spark { animation: none; } }
+
+/* ─── Táctil: que se sienta como una app instalada ───────────────────────────
+   Hover solo con ratón. En el móvil el primer toque deja :hover puesto hasta
+   tocar otra cosa (el botón se queda iluminado), así que todos los :hover
+   viven aquí y el dedo recibe :active, que responde al apoyar. */
+@media (hover: hover) and (pointer: fine) {
+  /* Los :not() mantienen lo que antes ganaba por ir después (elegido, desactivado). */
+  .tf-choice:not(.selected):hover { background: var(--tf-surface-2); }
+  .host-tf-body .tf-choice:hover {
+    border-color: var(--tf-accent-lt);
+    background: rgba(52,211,153,0.12);
+    color: var(--tf-text);
+  }
+  .soft-btn-secondary:not(:disabled):hover { background: rgba(229,238,255,0.08); }
+  .soft-btn-primary:not(:disabled):hover { background: var(--tf-accent-press); }
+  .soft-btn-ghost:not(:disabled):hover { background: rgba(255,255,255,0.22); }
+  .ef-hover-fill:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.10); }
+  .ef-hover-fill:active { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.16); }
+  .soft-btn.ef-hover-fill:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.08); }
+  .ef-pill:hover { background: rgba(255,255,255,0.14); }
+  .ef-pill-on:hover { background: #e9edf5; }
+  .wbtn:hover .wbtn-text,
+  .wbtn:hover .wbtn-text-multi { animation: wbtn-shine 1.6s ease-in-out forwards; }
+}
+
+/* Controles: el toque dispara al instante (sin espera de doble toque) y
+   mantener pulsado no selecciona su texto ni abre el menú de copiar. El texto
+   de contenido (descripciones, códigos, direcciones) sigue seleccionable. */
+button, a, [role="button"], label, summary {
+  touch-action: manipulation;
+}
+button, [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Barras fijas arriba (encabezado de la app, Descubrir, organizador): con la
+   app instalada en el iPhone la página llega debajo del reloj
+   (status bar black-translucent); se rellena esa franja con la propia barra.
+   En el navegador el valor es 0 y no cambia nada. */
+.ef-safe-top,
+.ef-topbar.ef-safe-top {
+  padding-top: env(safe-area-inset-top, 0px) !important;
+}

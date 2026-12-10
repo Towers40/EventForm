@@ -4,7 +4,8 @@ import { Glyph, IcoAlert } from "./ui.jsx";
 export default function FieldInput({ field, value, onChange, error }) {
   const set = (v) => onChange(field.id, v);
 
-  const base = { ...inputStyle };
+  // 16 px: con menos, el iPhone hace zoom al tocar el campo.
+  const base = { ...inputStyle, fontSize: 16 };
 
   if (field.type === "textarea") {
     return (

@@ -110,11 +110,11 @@ export default function DiscoverPage({ embedded = false }) {
   return (
     <div style={embedded
       ? { color: "#ffffff", fontFamily: "'Onest', system-ui, -apple-system, sans-serif" }
-      : { minHeight: "100vh", background: "transparent", color: "#ffffff", fontFamily: "'Onest', system-ui, -apple-system, sans-serif" }}>
+      : { minHeight: "100dvh", background: "transparent", color: "#ffffff", fontFamily: "'Onest', system-ui, -apple-system, sans-serif" }}>
 
       {/* ── Nav (solo en página independiente) ── */}
       {!embedded && (
-        <nav style={{
+        <nav className="ef-safe-top" style={{
           padding: "0 16px", height: 56,
           display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center",
           borderBottom: "1px solid rgba(255,255,255,0.08)",
@@ -166,7 +166,7 @@ export default function DiscoverPage({ embedded = false }) {
               width: "100%", boxSizing: "border-box",
               background: "rgba(255,255,255,0.13)", border: "1px solid rgba(255,255,255,0.11)",
               borderRadius: 28, padding: "14px 20px 14px 50px",
-              fontSize: 15, color: "#ffffff", outline: "none",
+              fontSize: 16, color: "#ffffff", outline: "none",
               fontFamily: "inherit",
             }}
           />
@@ -375,7 +375,8 @@ export default function DiscoverPage({ embedded = false }) {
         }
         .ef-pop--cinta .ef-pop-track > * { flex: 0 0 300px; }
         @media (min-width: 760px) { .ef-pop--cinta .ef-pop-track > * { flex: 0 0 350px; } }
-        .ef-pop--cinta:hover .ef-pop-track, .ef-pop--cinta:active .ef-pop-track { animation-play-state: paused; }
+        .ef-pop--cinta:active .ef-pop-track { animation-play-state: paused; }
+        @media (hover: hover) and (pointer: fine) { .ef-pop--cinta:hover .ef-pop-track { animation-play-state: paused; } }
         /* -50% menos medio hueco = exactamente el ancho de UNA copia. */
         @keyframes ef-pop-drift { from { transform: translate3d(0,0,0); } to { transform: translate3d(calc(-50% - 5px),0,0); } }
         @media (prefers-reduced-motion: reduce) { .ef-pop--cinta .ef-pop-track { animation: none; } }
