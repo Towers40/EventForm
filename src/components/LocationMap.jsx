@@ -61,3 +61,29 @@ export default function LocationMap({ lat, lng, height = 200, label, radius = 16
     </>
   );
 }
+
+/**
+ * "Cómo llegar" para un evento con dirección pero sin punto en el mapa (la
+ * dirección escrita que no estaba en OpenStreetMap): misma hoja de apps, que
+ * buscan la dirección por texto.
+ */
+export function DirectionsChip({ destino }) {
+  const [abierto, setAbierto] = useState(false);
+  if (!destino) return null;
+  return (
+    <>
+      <button type="button" onClick={() => setAbierto(true)} className="ef-hover-fill"
+        style={{
+          display: "inline-flex", alignItems: "center", gap: 6, marginTop: 12,
+          background: "var(--tf-surface)", color: "#ffffff", border: "none", borderRadius: 100,
+          padding: "9px 14px", fontSize: 13.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+        }}>
+        <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m3 11 19-8-8 19-2-9-9-2z" />
+        </svg>
+        Cómo llegar
+      </button>
+      <DirectionsSheet destino={destino} abierto={abierto} onCerrar={() => setAbierto(false)} />
+    </>
+  );
+}

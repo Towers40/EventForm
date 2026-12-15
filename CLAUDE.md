@@ -126,9 +126,18 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   de él, deslizar sobre la foto desplaza la página. No volver a poner
   `touch-action: none` permanente en la portada.
 * **Ubicación:** `LocationSearch.jsx` (pantalla completa, campo ≥16 px para que
-  iOS no haga zoom) + `searchEventPlaces` (UNA consulta a Photon por búsqueda,
-  sesgada a la ciudad; Photon limita a quien abusa). Lugares de referencia
-  validados en `CITY_LANDMARKS` (`src/lib/colombia.js`).
+  iOS no haga zoom) + `searchEventPlaces` (`src/lib/geocoding.js`): busca en la
+  zona de la ciudad elegida (`getCityZone`, con su área metropolitana) y solo
+  amplía a toda Colombia si hay <3 resultados y no es una calle: máximo dos
+  consultas a Photon por búsqueda (limita a quien abusa). Solo resultados con
+  `countrycode` CO (el rectángulo de Colombia cubre Venezuela).
+  Direcciones colombianas ("Cra 7 # 72-41", "Cl 85 No. 12-30 Sur") las lee
+  `parseColombianAddress` y salen primero; llevan punto en el mapa solo si OSM
+  tiene algo en ESA cuadra (misma vía y cruce). Si no, se guardan sin
+  coordenadas y "Cómo llegar" busca la dirección por texto (`DirectionsChip`
+  en la página pública): no inventar un punto aproximado. Calcular el cruce
+  de calles con Photon falla por cientos de metros y Overpass bloquea (dic
+  2026). Lugares de referencia validados en `CITY_LANDMARKS` (`colombia.js`).
 * **Entrada (ticket):** UNA sola vista, `TicketWallet.jsx` (boleta clara con
   portada + QR, acciones Ver evento / Cancelar o Revender / "+" con calendario,
   cómo llegar, compartir, PDF y contacto). La usan Mis tickets, la página del

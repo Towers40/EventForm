@@ -270,14 +270,17 @@ export function CopiedToast({ visible, texto = "Enlace copiado" }) {
  * Hoja para elegir app de navegación. Se ofrecen las que tienen sentido en la
  * plataforma: Waze y Google Maps en todas, Apple Maps solo en dispositivos
  * Apple, donde viene instalada de fábrica.
+ * Sin coordenadas (dirección guardada sin punto en el mapa) se le pasa
+ * `destino` con la dirección escrita y cada app la busca.
  */
-export function DirectionsSheet({ lat, lng, abierto, onCerrar }) {
+export function DirectionsSheet({ lat, lng, destino, abierto, onCerrar }) {
   if (!abierto) return null;
-  const ll = `${lat},${lng}`;
+  const conPunto = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat != null && lng != null;
+  const ll = conPunto ? `${lat},${lng}` : encodeURIComponent(destino || "");
   const esApple = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
   const apps = [
-    { label: "Waze", href: `https://waze.com/ul?ll=${ll}&navigate=yes`, color: "#33ccff" },
-    { label: "Google Maps", href: `https://maps.google.com/?daddr=${ll}`, color: "#34a853" },
+    { label: "Waze", href: conPunto ? `https://waze.com/ul?ll=${ll}&navigate=yes` : `https://waze.com/ul?q=${ll}&navigate=yes`, color: "#33ccff" },
+    { label: "Google Maps", href: conPunto ? `https://maps.google.com/?daddr=${ll}` : `https://www.google.com/maps/dir/?api=1&destination=${ll}`, color: "#34a853" },
     ...(esApple ? [{ label: "Apple Maps", href: `https://maps.apple.com/?daddr=${ll}`, color: "#7d8590" }] : []),
   ];
   return (

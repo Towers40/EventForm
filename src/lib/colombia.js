@@ -41,7 +41,7 @@ export const CITY_GEO = {
   Manizales: { search: "Manizales", bbox: "-75.55,5.04,-75.48,5.10" },
   "Santa Marta": { search: "Santa Marta", bbox: "-74.25,11.20,-74.18,11.28" },
   Ibagué: { search: "Ibague", bbox: "-75.25,4.40,-75.18,4.46" },
-  Pasto: { search: "Pasto", bbox: "-77.12,1.20,-77.05,1.24" },
+  Pasto: { search: "Pasto", bbox: "-77.32,1.18,-77.24,1.25" },
   Cúcuta: { search: "Cucuta", bbox: "-72.55,7.85,-72.45,7.95" },
   Villavicencio: { search: "Villavicencio", bbox: "-73.68,4.12,-73.60,4.18" },
   Armenia: { search: "Armenia", bbox: "-75.72,4.52,-75.65,4.56" },
@@ -51,8 +51,8 @@ export const CITY_GEO = {
   Popayán: { search: "Popayan", bbox: "-76.65,2.42,-76.58,2.48" },
   Valledupar: { search: "Valledupar", bbox: "-73.28,10.45,-73.22,10.50" },
   Tunja: { search: "Tunja", bbox: "-73.40,5.52,-73.34,5.56" },
-  Riohacha: { search: "Riohacha", bbox: "-72.92,11.52,-72.85,11.56" },
-  Florencia: { search: "Florencia", bbox: "-75.62,1.60,-75.55,1.64" },
+  Riohacha: { search: "Riohacha", bbox: "-72.95,11.52,-72.88,11.57" },
+  Florencia: { search: "Florencia", bbox: "-75.65,1.59,-75.58,1.64" },
   Yopal: { search: "Yopal", bbox: "-72.42,5.33,-72.35,5.37" },
   Quibdó: { search: "Quibdo", bbox: "-76.68,5.68,-76.62,5.72" },
   "San Andrés": { search: "San Andres", bbox: "-81.75,12.55,-81.68,12.62" },
@@ -100,17 +100,46 @@ export function getCityCenter(city) {
   return { lat: (b + d) / 2, lon: (a + c) / 2 };
 }
 
+// Áreas metropolitanas grandes: la zona llega a los municipios pegados
+// (Soacha/Chía, Bello/Envigado/Itagüí, Jamundí/Yumbo, Soledad/Puerto Colombia).
+const RADIO_ZONA = { "Bogotá D.C.": 0.25, Medellín: 0.2, Cali: 0.25, Barranquilla: 0.2, Cartagena: 0.2 };
+
+/**
+ * Zona de búsqueda de una ciudad: su centro ± un radio en grados (~16 km;
+ * ~28 km en las áreas metropolitanas). `bbox` va en el formato de Photon
+ * (minLon,minLat,maxLon,maxLat).
+ */
+export function getCityZone(city) {
+  const { lat, lon } = getCityCenter(city);
+  const r = RADIO_ZONA[city] ?? 0.15;
+  const minLat = lat - r, maxLat = lat + r, minLon = lon - r, maxLon = lon + r;
+  return {
+    lat, lon,
+    bbox: [minLon, minLat, maxLon, maxLat].map((n) => n.toFixed(3)).join(","),
+    contiene: (la, lo) => la >= minLat && la <= maxLat && lo >= minLon && lo <= maxLon,
+  };
+}
+
 const sinTildes = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
-/** Nombre de ciudad de un resultado ("Santiago de Cali", "Bogotá") → el de la lista ("Cali", "Bogotá D.C."). */
+// Nombres oficiales con los que OSM/Photon devuelven algunas ciudades.
+const ALIAS_CIUDAD = {
+  "santiago de cali": "Cali", "cartagena de indias": "Cartagena", "san jose de cucuta": "Cúcuta",
+  "san juan de pasto": "Pasto", "san andres isla": "San Andrés", "distrito turistico de santa marta": "Santa Marta",
+};
+
+/**
+ * Nombre de ciudad de un resultado ("Santiago de Cali", "Bogotá") → el de la
+ * lista ("Cali", "Bogotá D.C."). Coincidencia exacta o alias: antes bastaba
+ * con que lo contuviera, y "San Andrés de Cuerquia" (Antioquia) salía como
+ * San Andrés.
+ */
 export function matchColombiaCity(name) {
   const n = sinTildes(name);
   if (!n) return null;
   if (n.startsWith("bogota")) return "Bogotá D.C.";
-  return COLOMBIA_CITIES.find((c) => {
-    const k = sinTildes(c.replace(/D\.C\./, ""));
-    return n === k || n.includes(k);
-  }) || null;
+  if (ALIAS_CIUDAD[n]) return ALIAS_CIUDAD[n];
+  return COLOMBIA_CITIES.find((c) => sinTildes(c.replace(/D\.C\./, "")) === n) || null;
 }
 
 export function getCityGeo(city) {

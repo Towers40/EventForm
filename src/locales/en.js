@@ -674,6 +674,10 @@ export default {
   "No encontramos «": "We couldn't find «",
   "Como dirección escrita, en": "As a typed address, in",
   "(sin mapa)": "(no map)",
+  "Dirección en": "Address in",
+  "sin punto en el mapa": "not on the map",
+  "No se pudo buscar. Intenta de nuevo en un momento.": "Couldn't search. Try again in a moment.",
+  "Demasiadas búsquedas seguidas. Espera unos segundos.": "Too many searches in a row. Wait a few seconds.",
   "dirección": "address",
 
   // ── Mi cuenta ──

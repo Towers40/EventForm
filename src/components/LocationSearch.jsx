@@ -13,7 +13,9 @@ import { searchEventPlaces } from "../lib/geocoding.js";
 //   · el campo va a 17 px (sin zoom de iOS);
 //   · se elige la ciudad y la búsqueda se sesga hacia ella;
 //   · sin texto, ofrece los lugares de referencia de esa ciudad;
-//   · si un sitio no aparece, se puede usar lo escrito como dirección.
+//   · si un sitio no aparece, se puede usar lo escrito como dirección;
+//   · una dirección colombiana ("Cra 7 # 72-41") sale la primera, ya
+//     escrita bien, con pin si OSM conoce esa cuadra (ver geocoding.js).
 
 function useViewportVisible() {
   const leer = () => {
@@ -188,12 +190,19 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
                   No encontramos «{query.trim()}» en {ciudadCorta}. Prueba con otro nombre o usa lo que escribiste como dirección.
                 </p>
               )}
-              {results.map((r) => (
-                <Fila key={r.id} icono={<Pin />} titulo={r.name} sub={r.subtitle}
-                  onClick={() => onSelect({ label: r.label, address: r.address, location: r.name, city: r.city || ciudad, lat: r.lat, lng: r.lng })} />
-              ))}
-              {query.trim().length >= 3 && (
-                <Fila icono={<Lapiz />} titulo={`Usar «${query.trim()}»`} sub={`Como dirección escrita, en ${ciudadCorta} (sin mapa)`}
+              {results.map((r) => {
+                // Dirección escrita ("Calle 85 # 12-30"): con pin si OSM tiene
+                // esa cuadra; si no, se guarda sin punto en el mapa.
+                const esDir = r.kind === "address";
+                const ubicada = r.lat != null;
+                return (
+                  <Fila key={r.id} icono={esDir && !ubicada ? <Lapiz /> : <Pin />} titulo={r.name}
+                    sub={esDir ? <>Dirección en {ciudadCorta}{!ubicada && <> · sin punto en el mapa</>}</> : r.subtitle}
+                    onClick={() => onSelect({ label: r.label, address: r.address, location: r.name, city: r.city || ciudad, lat: r.lat, lng: r.lng })} />
+                );
+              })}
+              {query.trim().length >= 3 && results[0]?.kind !== "address" && (
+                <Fila icono={<Lapiz />} titulo={`Usar «${query.trim()}»`} sub={<>Como dirección escrita, en {ciudadCorta} (sin mapa)</>}
                   onClick={() => onSelect({ label: query.trim(), address: `${query.trim()}, ${ciudadCorta}`, location: query.trim(), city: ciudad, lat: null, lng: null })} />
               )}
             </>

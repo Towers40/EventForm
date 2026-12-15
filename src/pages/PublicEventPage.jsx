@@ -10,7 +10,7 @@ import { validateRegistrationForm } from "../lib/tickets.js";
 import { prefillFromProfile } from "../../shared/profileFields.js";
 import { eventSocials } from "../lib/socials.jsx";
 import { IconButton, IcoBack, IcoShare, IcoMail, IcoQr, EventCover, CopiedToast, AttendeeStack, EventTintLayer } from "../components/ui.jsx";
-import LocationMap from "../components/LocationMap.jsx";
+import LocationMap, { DirectionsChip } from "../components/LocationMap.jsx";
 import { eventTint, dominantColorFromUrl } from "../lib/dominantColor.js";
 import { loadEventFont, eventFontProps, getEventFont } from "../lib/fonts.js";
 import { COVER_PAD } from "../lib/ui-tokens.js";
@@ -596,6 +596,9 @@ export default function PublicEventPage() {
                 )}
               </div>
               {hasCoords && <LocationMap lat={event.lat} lng={event.lng} label={locName} height={190} />}
+              {!hasCoords && !event.isVirtual && locName && (
+                <DirectionsChip destino={[locName, event.city && !locName.includes(event.city.replace(" D.C.", "")) ? event.city : null].filter(Boolean).join(", ")} />
+              )}
             </div>
           )}
 

@@ -678,6 +678,10 @@ export default {
   "No encontramos «": "Não encontramos «",
   "Como dirección escrita, en": "Como endereço digitado, em",
   "(sin mapa)": "(sem mapa)",
+  "Dirección en": "Endereço em",
+  "sin punto en el mapa": "sem ponto no mapa",
+  "No se pudo buscar. Intenta de nuevo en un momento.": "Não foi possível buscar. Tente novamente em instantes.",
+  "Demasiadas búsquedas seguidas. Espera unos segundos.": "Muitas buscas seguidas. Aguarde alguns segundos.",
   "dirección": "endereço",
 
   // ── Mi cuenta ──
