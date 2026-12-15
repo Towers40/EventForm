@@ -680,6 +680,9 @@ export default {
   "(sin mapa)": "(sem mapa)",
   "Dirección en": "Endereço em",
   "sin punto en el mapa": "sem ponto no mapa",
+  "Restaurantes, conjuntos y sitios en": "Restaurantes, condomínios e locais em",
+  "No hay conexión con el buscador de mapas. Revisa tu internet e inténtalo de nuevo.": "Sem conexão com a busca de mapas. Verifique sua internet e tente novamente.",
+  "El buscador de mapas no responde ahora. Usa la dirección escrita o inténtalo en un momento.": "A busca de mapas não está respondendo agora. Use o endereço digitado ou tente em instantes.",
   "No se pudo buscar. Intenta de nuevo en un momento.": "Não foi possível buscar. Tente novamente em instantes.",
   "Demasiadas búsquedas seguidas. Espera unos segundos.": "Muitas buscas seguidas. Aguarde alguns segundos.",
   "dirección": "endereço",
@@ -875,6 +878,8 @@ export default {
 };
 
 export const patterns = [
+  [/^Buscar «(.+)»$/, "Buscar «$1»"],
+  [/^Usar «(.+)»$/, "Usar «$1»"],
   [/^(\d+) inscritos$/, "$1 inscritos"],
   [/^(\d+) \/ (\d+) cupos$/, "$1 / $2 vagas"],
   [/^(\d+) cupos$/, "$1 vagas"],

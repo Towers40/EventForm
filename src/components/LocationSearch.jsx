@@ -40,6 +40,9 @@ const Pin = ({ color = "currentColor" }) => (
 const Estrella = () => (
   <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" /></svg>
 );
+const Lupa = () => (
+  <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+);
 const Lapiz = () => (
   <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
 );
@@ -70,6 +73,10 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Sin autocompletado (Photon caído): hay que pedir la búsqueda con "Buscar"
+  // o Enter, que va a Nominatim (no permite buscar tecla a tecla).
+  const [needsSubmit, setNeedsSubmit] = useState(false);
+  const submitRef = useRef(false);
   const inputRef = useRef(null);
   const abortRef = useRef(null);
   const timerRef = useRef(null);
@@ -82,27 +89,38 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
     return () => { document.body.style.overflow = prev; clearTimeout(t); abortRef.current?.abort(); clearTimeout(timerRef.current); };
   }, []);
 
-  function buscar(texto, enCiudad = ciudad) {
+  function buscar(texto, enCiudad = ciudad, { submit = false } = {}) {
     clearTimeout(timerRef.current);
     abortRef.current?.abort();
     setError("");
-    if (texto.trim().length < 2) { setResults([]); setLoading(false); return; }
+    submitRef.current = submit;
+    if (texto.trim().length < 2) { setResults([]); setNeedsSubmit(false); setLoading(false); return; }
     setLoading(true);
     timerRef.current = setTimeout(async () => {
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       try {
-        const r = await searchEventPlaces(texto, enCiudad, { signal: ctrl.signal });
-        if (!ctrl.signal.aborted) { setResults(r); setLoading(false); }
+        const r = await searchEventPlaces(texto, enCiudad, { signal: ctrl.signal, submit });
+        if (!ctrl.signal.aborted) { setResults(r.results); setNeedsSubmit(r.needsSubmit); setLoading(false); }
       } catch (e) {
         if (ctrl.signal.aborted) return;
-        setResults([]); setLoading(false); setError(e.message || "No se pudo buscar.");
+        // Nunca el error crudo del navegador ("Load failed", "Failed to fetch").
+        const red = /load failed|failed to fetch|networkerror|network request failed/i.test(e?.message || "");
+        setResults([]); setNeedsSubmit(false); setLoading(false);
+        setError(red || !e?.message ? "No hay conexión con el buscador de mapas. Revisa tu internet e inténtalo de nuevo." : e.message);
       }
-    }, 350);
+    }, submit ? 0 : 350);
   }
 
-  const elegirCiudad = (c) => { setCiudad(c); if (query.trim().length >= 2) buscar(query, c); };
-  const usarReferencia = (nombre) => { setQuery(nombre); buscar(nombre); };
+  // Buscar ya (botón "Buscar" o Enter): con el teclado cerrado se ven más resultados.
+  const pedirBusqueda = () => {
+    if (query.trim().length < 2) return;
+    inputRef.current?.blur();
+    buscar(query, ciudad, { submit: true });
+  };
+  // Cambiar de ciudad o tocar un lugar de referencia también es pedir la búsqueda.
+  const elegirCiudad = (c) => { setCiudad(c); if (query.trim().length >= 2) buscar(query, c, { submit: submitRef.current }); };
+  const usarReferencia = (nombre) => { setQuery(nombre); buscar(nombre, ciudad, { submit: true }); };
   const ciudadCorta = ciudad.replace(" D.C.", "");
   const referencias = CITY_LANDMARKS[ciudad] || [];
   // La ciudad elegida va primero en la fila de chips.
@@ -127,6 +145,7 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
               type="search" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
               value={query}
               onChange={(e) => { setQuery(e.target.value); buscar(e.target.value); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); pedirBusqueda(); } }}
               placeholder={`Lugar o dirección en ${ciudadCorta}`}
               style={{
                 width: "100%", boxSizing: "border-box", height: 48, borderRadius: 14, border: "none", outline: "none",
@@ -181,11 +200,11 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
             )
           ) : (
             <>
-              {loading && results.length === 0 && (
+              {loading && (results.length === 0 || submitRef.current) && (
                 <p style={{ margin: 0, padding: "18px 16px", fontSize: 14, color: "rgba(229,238,255,0.56)" }}>Buscando…</p>
               )}
               {error && <p style={{ margin: 0, padding: "18px 16px", fontSize: 14, color: "#fca5a5" }}>{error}</p>}
-              {!loading && !error && results.length === 0 && (
+              {!loading && !error && !needsSubmit && results.length === 0 && (
                 <p style={{ margin: 0, padding: "18px 16px 6px", fontSize: 14, color: "rgba(229,238,255,0.56)", lineHeight: 1.5 }}>
                   No encontramos «{query.trim()}» en {ciudadCorta}. Prueba con otro nombre o usa lo que escribiste como dirección.
                 </p>
@@ -201,6 +220,10 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
                     onClick={() => onSelect({ label: r.label, address: r.address, location: r.name, city: r.city || ciudad, lat: r.lat, lng: r.lng })} />
                 );
               })}
+              {needsSubmit && !loading && (
+                <Fila icono={<Lupa />} titulo={`Buscar «${query.trim()}»`}
+                  sub={<>Restaurantes, conjuntos y sitios en {ciudadCorta}</>} onClick={pedirBusqueda} />
+              )}
               {query.trim().length >= 3 && results[0]?.kind !== "address" && (
                 <Fila icono={<Lapiz />} titulo={`Usar «${query.trim()}»`} sub={<>Como dirección escrita, en {ciudadCorta} (sin mapa)</>}
                   onClick={() => onSelect({ label: query.trim(), address: `${query.trim()}, ${ciudadCorta}`, location: query.trim(), city: ciudad, lat: null, lng: null })} />

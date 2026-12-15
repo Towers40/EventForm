@@ -129,8 +129,14 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   iOS no haga zoom) + `searchEventPlaces` (`src/lib/geocoding.js`): busca en la
   zona de la ciudad elegida (`getCityZone`, con su área metropolitana) y solo
   amplía a toda Colombia si hay <3 resultados y no es una calle: máximo dos
-  consultas a Photon por búsqueda (limita a quien abusa). Solo resultados con
-  `countrycode` CO (el rectángulo de Colombia cubre Venezuela).
+  consultas por búsqueda. Solo resultados con `countrycode` CO (el rectángulo
+  de Colombia cubre Venezuela). **El navegador no llama a los proveedores:**
+  va a `GET /api/places` (`server/places.js`, con caché), que usa Photon para
+  autocompletar y, si Photon cae (dic 2026 rechazaba conexiones y Safari decía
+  "Load failed"), Nominatim SOLO al pulsar "Buscar"/Enter (`submit=1`): su
+  política prohíbe autocompletar y limita a 1 consulta/s (fila en el
+  servidor). No llamar a Nominatim tecla a tecla. Photon directo desde el
+  navegador queda solo como último recurso.
   Direcciones colombianas ("Cra 7 # 72-41", "Cl 85 No. 12-30 Sur") las lee
   `parseColombianAddress` y salen primero; llevan punto en el mapa solo si OSM
   tiene algo en ESA cuadra (misma vía y cruce). Si no, se guardan sin

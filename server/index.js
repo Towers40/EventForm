@@ -53,6 +53,7 @@ import {
   createOrder, getOrder, getOrderByRef, approveOrder, cancelOrder, markWebhookSeen,
   releaseExpiredHolds, countOccupied, listForResale, unlistResale, countResaleListed, refundTicket,
 } from "./payments/orders.js";
+import { registerPlacesRoutes } from "./places.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -1898,6 +1899,10 @@ app.get("/api/public/hosts/:id", requireDb, async (req, res) => {
     });
   } catch (e) { serverError(res, e); }
 });
+
+// Búsqueda de lugares del selector de ubicación (Photon → Nominatim). No
+// necesita base de datos. Ver server/places.js.
+registerPlacesRoutes(app);
 
 // País desde el que se abre la app, para elegir el idioma (src/lib/i18n.js).
 // Vercel lo calcula de la IP en su borde y lo manda en `x-vercel-ip-country`

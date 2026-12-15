@@ -676,6 +676,9 @@ export default {
   "(sin mapa)": "(no map)",
   "Dirección en": "Address in",
   "sin punto en el mapa": "not on the map",
+  "Restaurantes, conjuntos y sitios en": "Restaurants, residential complexes and places in",
+  "No hay conexión con el buscador de mapas. Revisa tu internet e inténtalo de nuevo.": "Can't reach the map search. Check your connection and try again.",
+  "El buscador de mapas no responde ahora. Usa la dirección escrita o inténtalo en un momento.": "Map search isn't responding right now. Use the typed address or try again in a moment.",
   "No se pudo buscar. Intenta de nuevo en un momento.": "Couldn't search. Try again in a moment.",
   "Demasiadas búsquedas seguidas. Espera unos segundos.": "Too many searches in a row. Wait a few seconds.",
   "dirección": "address",
@@ -880,6 +883,8 @@ export default {
 // Textos con números o nombres dentro. `m` es el resultado del match y `tr`
 // traduce un trozo (p. ej. el nombre de una categoría).
 export const patterns = [
+  [/^Buscar «(.+)»$/, "Search «$1»"],
+  [/^Usar «(.+)»$/, "Use «$1»"],
   [/^(\d+) inscritos$/, "$1 registered"],
   [/^(\d+) \/ (\d+) cupos$/, "$1 / $2 spots"],
   [/^(\d+) cupos$/, "$1 spots"],

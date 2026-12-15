@@ -1,6 +1,53 @@
-import { getCityGeo, getCityZone, matchColombiaCity } from "./colombia.js";
+import { getCityZone, matchColombiaCity } from "./colombia.js";
+import { api, apiEnabled } from "./api.js";
 
 const PHOTON = "https://photon.komoot.io/api/";
+
+// Lo que ve la persona cuando no se llega a ningún buscador. Antes se mostraba
+// el error del navegador tal cual ("Load failed" en Safari).
+const ERR_RED = "No hay conexión con el buscador de mapas. Revisa tu internet e inténtalo de nuevo.";
+
+async function photonDirecto({ q, bbox, zona, signal }) {
+  const params = new URLSearchParams({ q, limit: "15", bbox });
+  if (zona) {
+    params.set("lat", String(zona.lat)); params.set("lon", String(zona.lon));
+    params.set("location_bias_scale", "0.1"); params.set("zoom", "14");
+  }
+  const res = await fetch(`${PHOTON}?${params}`, { signal });
+  if (!res.ok) throw new Error(ERR_RED);
+  const data = await res.json().catch(() => { throw new Error(ERR_RED); });
+  return (Array.isArray(data?.features) ? data.features : [])
+    .filter((f) => !f.properties?.countrycode || f.properties.countrycode === "CO");
+}
+
+/**
+ * Pide lugares al servidor (/api/places: Photon y, si cae, Nominatim al pulsar
+ * "Buscar"; ver server/places.js). Si no se llega al servidor, prueba Photon
+ * directo desde el navegador. → { features, live }
+ * `live: false`: no hay autocompletado ahora; con `submit` sí se busca.
+ */
+async function consultarLugares({ q, bbox, zona, submit = false, signal }) {
+  if (apiEnabled) {
+    const params = { q, bbox };
+    if (zona) { params.lat = zona.lat.toFixed(4); params.lon = zona.lon.toFixed(4); }
+    if (submit) params.submit = "1";
+    try {
+      const r = await api.places(params, signal);
+      return { features: Array.isArray(r?.features) ? r.features : [], live: r?.live !== false };
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      // Respuesta clara del servidor (demasiadas búsquedas, buscador caído).
+      if (e.status === 429 || (e.status === 503 && e.data?.message)) throw e;
+      // Sin respuesta útil del servidor: se intenta directo.
+    }
+  }
+  try {
+    return { features: await photonDirecto({ q, bbox, zona, signal }), live: true };
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw new Error(ERR_RED);
+  }
+}
 
 function mapPhotonFeature(f, cityLabel) {
   const p = f.properties || {};
@@ -9,38 +56,19 @@ function mapPhotonFeature(f, cityLabel) {
   const detail = [p.street, p.housenumber, p.district, p.state]
     .filter(Boolean)
     .join(", ");
-  const label = [p.name, detail, locality, "Colombia"].filter(Boolean).join(", ");
+  const label = [name, detail, locality, "Colombia"].filter(Boolean).join(", ");
   const [lng, lat] = f.geometry?.coordinates || [];
 
   return {
     id: `${p.osm_type || "osm"}-${p.osm_id || label}`,
     label,
-    shortLabel: p.name || label.split(",")[0],
+    shortLabel: name || label.split(",")[0],
     subtitle: detail || locality,
     lat: parseFloat(lat),
     lng: parseFloat(lng),
     address: label,
     source: "photon",
   };
-}
-
-async function fetchPhoton(query, bbox) {
-  const params = new URLSearchParams({
-    q: query,
-    limit: "15",
-    bbox,
-  });
-
-  const res = await fetch(`${PHOTON}?${params}`);
-  if (!res.ok) return [];
-
-  const data = await res.json();
-  if (data?.lang || data?.message) return [];
-
-  const features = Array.isArray(data?.features) ? data.features : [];
-  return features
-    .map((f) => mapPhotonFeature(f, ""))
-    .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng));
 }
 
 function dedupePlaces(list) {
@@ -54,25 +82,23 @@ function dedupePlaces(list) {
 }
 
 /**
- * Autocompletado: nombre de lugar o dirección parcial en la ciudad.
+ * Autocompletado del onboarding (crear evento sin cuenta): nombre de lugar o
+ * dirección en la ciudad. Si no hay buscador disponible devuelve [] en
+ * silencio: allí lo escrito ya vale como dirección.
  */
 export async function searchPlacesInColombia(city, query) {
   const q = String(query ?? "").trim();
   const c = String(city ?? "").trim();
-  if (!c || q.length < 1) return [];
-
-  const geo = getCityGeo(c);
-  const queries = [
-    `${q}, ${geo.search}, Colombia`,
-    `${q} ${geo.search}`,
-    q.length >= 3 ? q : null,
-  ].filter(Boolean);
-
-  const batches = await Promise.all(
-    queries.map((searchQ) => fetchPhoton(searchQ, geo.bbox))
-  );
-
-  return dedupePlaces(batches.flat()).slice(0, 12);
+  if (!c || q.length < 2) return [];
+  const zona = getCityZone(c);
+  try {
+    const { features } = await consultarLugares({ q: normalizeAddressText(q), bbox: zona.bbox, zona });
+    return dedupePlaces(
+      features.map((f) => mapPhotonFeature(f, c)).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng))
+    ).slice(0, 12);
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -96,9 +122,10 @@ export async function geocodePlaceInColombia(city, query) {
 // Busca primero DENTRO de la ciudad elegida (su zona, con el área
 // metropolitana) y solo si ahí casi no hay nada, y lo escrito no es una calle,
 // hace una segunda consulta en toda Colombia (sitios de pueblos cercanos).
-// Photon limita a quien abusa: nunca más de dos consultas por búsqueda y casi
-// siempre una. Antes era una sola consulta a todo el país con un sesgo débil:
-// "Calle 18" o "Cra 7 # 72-41" devolvían calles de otras ciudades.
+// Nunca más de dos consultas por búsqueda y casi siempre una. Antes era una
+// sola consulta a todo el país con un sesgo débil: "Calle 18" o "Cra 7 #
+// 72-41" devolvían calles de otras ciudades. Las consultas van al servidor
+// (/api/places), que usa Photon y, si está caído, Nominatim al pulsar Buscar.
 //
 // Direcciones colombianas ("Cra 7 # 72-41", "Cl 85 No. 12-30 Sur"): Photon no
 // entiende las abreviaturas ni el "#", y en Colombia OSM casi no tiene placas.
@@ -122,6 +149,10 @@ const TIPOS = {
   viewpoint: "Mirador", castle: "Sitio histórico", historic: "Sitio histórico", marina: "Marina",
   beach: "Playa", coworking_space: "Coworking", gym: "Gimnasio", fitness_centre: "Gimnasio",
   pitch: "Cancha", recreation_ground: "Parque", nature_reserve: "Reserva natural",
+  // "residential" solo llega aquí como zona (landuse): las calles residenciales
+  // salen antes como "Calle" en placeTypeLabel.
+  residential: "Residencial", apartments: "Edificio", commercial: "Comercial", office: "Oficinas",
+  ice_cream: "Heladería", bakery: "Panadería", event_venue: "Lugar de eventos", hall: "Salón",
 };
 const TRANSPORTE = new Set(["bus_stop", "bus_station", "platform", "station", "stop_position", "halt"]);
 
@@ -263,34 +294,19 @@ function ubicarEnCuadra(dir, features) {
 
 // ── Consulta ────────────────────────────────────────────────────────────────
 
-async function photon(q, bbox, zona, signal) {
-  const params = new URLSearchParams({
-    q, limit: "15", bbox,
-    lat: String(zona.lat), lon: String(zona.lon), location_bias_scale: "0.1", zoom: "14",
-  });
-  const res = await fetch(`${PHOTON}?${params}`, { signal });
-  if (!res.ok) {
-    throw new Error(res.status === 429
-      ? "Demasiadas búsquedas seguidas. Espera unos segundos."
-      : "No se pudo buscar. Intenta de nuevo en un momento.");
-  }
-  // Cuando Photon se satura responde HTML en vez de JSON.
-  const data = await res.json().catch(() => { throw new Error("No se pudo buscar. Intenta de nuevo en un momento."); });
-  // El rectángulo de Colombia también cubre Venezuela, Panamá y Ecuador.
-  return (Array.isArray(data?.features) ? data.features : [])
-    .filter((f) => !f.properties?.countrycode || f.properties.countrycode === "CO");
-}
-
 /**
  * Busca lugares y direcciones en `city` (y, si ahí no hay casi nada, en el
- * resto de Colombia). Devuelve [{ id, kind, name, subtitle, type, label,
- * address, city, lat, lng }]; si lo escrito es una dirección, la primera es
- * esa dirección (kind "address", con lat/lng null si no se pudo ubicar).
+ * resto de Colombia). Devuelve { results, needsSubmit }:
+ *   · results: [{ id, kind, name, subtitle, type, label, address, city, lat,
+ *     lng }]; si lo escrito es una dirección, la primera es esa dirección
+ *     (kind "address", con lat/lng null si no se pudo ubicar).
+ *   · needsSubmit: el autocompletado no está disponible (Photon caído) y hay
+ *     que pedir la búsqueda: se repite con { submit: true } (Nominatim).
  */
-export async function searchEventPlaces(query, city, { signal } = {}) {
+export async function searchEventPlaces(query, city, { signal, submit = false } = {}) {
   const texto = String(query || "").trim();
-  if (texto.length < 2) return [];
-  const clave = `${city}|${texto.toLowerCase()}`;
+  if (texto.length < 2) return { results: [], needsSubmit: false };
+  const clave = `${city}|${submit ? 1 : 0}|${texto.toLowerCase()}`;
   if (cache.has(clave)) return cache.get(clave);
 
   const zona = getCityZone(city);
@@ -300,17 +316,20 @@ export async function searchEventPlaces(query, city, { signal } = {}) {
   const esVia = Boolean(dir) || RE_ES_VIA.test(q);
 
   let features = [];
+  let live = true;
   let fallo = null;
   try {
-    features = await photon(q, zona.bbox, zona, signal);
+    const r = await consultarLugares({ q, bbox: zona.bbox, zona, submit, signal });
+    features = r.features; live = r.live;
     // Pocos resultados en la ciudad y no es una calle: se amplía a Colombia
     // (una "Calle 18" de otra ciudad no le sirve a nadie).
-    if (!esVia && features.length < 3) {
-      features = features.concat(await photon(q, COLOMBIA_BBOX, zona, signal));
+    if (!esVia && features.length < 3 && (live || submit)) {
+      const r2 = await consultarLugares({ q, bbox: COLOMBIA_BBOX, zona, submit, signal });
+      features = features.concat(r2.features);
     }
   } catch (e) {
     if (signal?.aborted || !dir) throw e;
-    // Sin Photon, la dirección escrita se puede usar igual (sin mapa).
+    // Sin buscador, la dirección escrita se puede usar igual (sin mapa).
     fallo = e;
   }
 
@@ -318,7 +337,9 @@ export async function searchEventPlaces(query, city, { signal } = {}) {
   // Con una dirección, solo lo que está sobre esa vía (los negocios de la
   // cuadra); lo demás que devuelve Photon por los números es ruido.
   const viaDir = dir ? claveVia(dir.via).base : null;
-  const sobreLaVia = (p) => [p.street, p.name].some((n) => n && claveVia(n).base === viaDir);
+  // (Solo negocios o edificios CON esa vía en su dirección: un tramo suelto de
+  // la calle pondría el pin en cualquier punto de ella, a veces a kilómetros.)
+  const sobreLaVia = (p) => p.osm_key !== "highway" && Boolean(p.street) && claveVia(p.street).base === viaDir;
   const vistos = new Set();
   const lista = features.filter((f) => !dir || sobreLaVia(f.properties || {})).map((f) => {
     const p = f.properties || {};
@@ -327,7 +348,8 @@ export async function searchEventPlaces(query, city, { signal } = {}) {
     const nombre = p.name || [p.street, p.housenumber].filter(Boolean).join(" ") || "";
     const zonaTxt = [p.district || p.locality, cerca ? ciudadCorta : (p.city || p.county)].filter(Boolean);
     const tipo = placeTypeLabel(p);
-    const calle = [p.street, p.housenumber].filter(Boolean).join(" ");
+    // Una placa sin su vía ("145-20" a secas) no dice nada.
+    const calle = p.street ? [p.street, p.housenumber].filter(Boolean).join(" ") : "";
     const partes = [nombre, calle && calle !== nombre ? calle : null, ...zonaTxt].filter(Boolean);
     return {
       id: `${p.osm_type || "n"}${p.osm_id || nombre}`,
@@ -380,6 +402,7 @@ export async function searchEventPlaces(query, city, { signal } = {}) {
       lng: punto ? punto.lng : null,
     });
   }
-  if (!fallo) cache.set(clave, ordenados);
-  return ordenados;
+  const out = { results: ordenados, needsSubmit: !live && !submit };
+  if (!fallo && !out.needsSubmit) cache.set(clave, out);
+  return out;
 }

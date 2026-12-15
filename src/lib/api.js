@@ -62,6 +62,8 @@ export const api = {
   me: (token) => request("/api/auth/me", {}, token),
   // País de la IP (cabecera de Vercel) para elegir idioma. Ver src/lib/i18n.js.
   geo: () => request("/api/geo"),
+  // Lugares para el selector de ubicación (server/places.js: Photon → Nominatim).
+  places: (params, signal) => request(`/api/places?${new URLSearchParams(params)}`, { signal }),
   myTickets: (token) => request("/api/auth/my-tickets", {}, token),
   events: (token) => request("/api/events", {}, token),
   saveEvent: (token, event) =>
