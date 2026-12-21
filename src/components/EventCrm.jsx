@@ -15,7 +15,8 @@ const ico = (d) => (
 const ICO_EXPORT = ico(<><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></>);
 const ICO_LOCK   = ico(<><rect x="4" y="11" width="16" height="10" rx="2.5" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>);
 const ICO_UNLOCK = ico(<><rect x="4" y="11" width="16" height="10" rx="2.5" /><path d="M8 11V7a4 4 0 0 1 7.8-1.2" /></>);
-const ICO_MENU   = ico(<><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></>);
+// Menú que se despliega: dos renglones y una flecha hacia abajo (no "…").
+const ICO_MENU   = ico(<><path d="M4 6h16" /><path d="M4 11h16" /><path d="m8 15.5 4 4 4-4" /></>);
 
 function exportCsv(event, registrations) {
   const fields = event.fields || [];
