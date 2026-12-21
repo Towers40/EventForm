@@ -78,21 +78,6 @@ function generoDeEventos(eventos) {
 }
 
 // ── Piezas ──────────────────────────────────────────────────────────────────
-function Pildora({ activa, children, onClick }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={activa}
-      style={{
-        height: 38, padding: "0 15px", borderRadius: 999, cursor: "pointer", flexShrink: 0,
-        fontSize: 14, fontWeight: 500, whiteSpace: "nowrap",
-        background: activa ? "#ffffff" : "transparent",
-        border: activa ? "1px solid #ffffff" : "1px solid rgba(229,238,255,0.24)",
-        color: activa ? "#000000" : "#ffffff",
-      }}>
-      {children}
-    </button>
-  );
-}
-
 /** Cifra grande. Con `onClick` es un botón y muestra `accion` (p. ej. "Ver
  *  datos") para que se vea que se puede tocar. Dentro de un botón solo van
  *  <span> (en bloque), no <div>. */
@@ -734,9 +719,9 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
 
       {/* ── Filtros: gobiernan todo lo de abajo ── */}
       <div className="dash-filtros">
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", marginBottom: 10, paddingBottom: 2 }}>
+      <div className="dash-seg dash-seg-eventos">
         {[["todos", "Todos"], ["proximos", "Próximos"], ["pasados", "Pasados"]].map(([k, l]) => (
-          <Pildora key={k} activa={periodo === k} onClick={() => cambiarPeriodo(k)}>{l}</Pildora>
+          <button key={k} type="button" aria-pressed={periodo === k} onClick={() => cambiarPeriodo(k)}>{l}</button>
         ))}
       </div>
       <label className="dash-select" style={{ position: "relative", display: "block", marginBottom: 18 }}>

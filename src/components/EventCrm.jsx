@@ -199,19 +199,12 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
 
       {/* Filtro de aprobación */}
       {needsApproval && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+        <div className="dash-seg crm-filtro">
           {[
             { key: "todos", label: `Todos (${grupos.length})` },
             { key: "pendientes", label: `Por aprobar (${grupos.filter(g => g.pendientes > 0).length})` },
           ].map((f) => (
-            <button key={f.key} type="button" onClick={() => setFiltro(f.key)}
-              style={{
-                padding: "8px 16px", borderRadius: 999, cursor: "pointer", fontSize: 13,
-                fontWeight: filtro === f.key ? 700 : 600,
-                background: filtro === f.key ? "rgba(52,211,153,0.22)" : "rgba(255,255,255,0.05)",
-                border: filtro === f.key ? "1px solid rgba(52,211,153,0.45)" : BORDER,
-                color: filtro === f.key ? "#ffffff" : SUB,
-              }}>
+            <button key={f.key} type="button" aria-pressed={filtro === f.key} onClick={() => setFiltro(f.key)}>
               {f.label}
             </button>
           ))}

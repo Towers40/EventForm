@@ -81,12 +81,13 @@
   .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 18px; }
   .dash-head p { margin-bottom: 0 !important; }
   .dash-filtros { display: flex; align-items: center; gap: 12px; }
-  .dash-filtros > div { margin-bottom: 0 !important; padding-bottom: 0 !important; }
+  .dash-seg-eventos { margin-bottom: 0; }
   .dash-select { width: 320px; margin-bottom: 0 !important; }
   /* Periodo de las cifras: segmentos a la izquierda y el periodo a la derecha. */
   .dash-periodo { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
-  .dash-periodo .dash-seg { flex: 0 0 auto; }
-  .dash-periodo .dash-seg button { flex: 0 0 auto; padding: 0 18px; }
+  /* En fila, cada barra de segmentos mide lo que sus opciones (no todo el ancho). */
+  .dash-periodo .dash-seg, .dash-seg-eventos, .crm-filtro { flex: 0 0 auto; width: max-content; }
+  .dash-periodo .dash-seg button, .dash-seg-eventos button, .crm-filtro button { flex: 0 0 auto; padding: 0 18px; }
   .dash-periodo-nav { margin-top: 0; width: 340px; }
   .dash-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
   .dash-cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }

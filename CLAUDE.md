@@ -171,6 +171,9 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
 * **Forma:** tarjetas radio 24, botones 52 px radio 14 (no píldora), campos 56 px
   radio 16. Clases: `.soft-btn-primary` (CTA), `.soft-btn-secondary` (contorno
   blanco), `.soft-btn-ghost` (superficie gris), `.tf-input-line`, `.panel-card`.
+  Barras de opciones (Todos · Próximos · Pasados y periodo del Dashboard, Todos ·
+  Por aprobar de Inscritos): `.dash-seg`, 48 px radio 14 como el selector de
+  evento, opciones de radio 10 y la elegida en blanco; no en píldora.
 * **Táctil (que se sienta app):** todo `:hover` va dentro del bloque
   `@media (hover: hover) and (pointer: fine)` al final de `typeform.css` (en el
   móvil el hover se queda pegado tras tocar); el dedo recibe `:active`. Campos
