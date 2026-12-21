@@ -25,6 +25,17 @@ export function coverImgStyle(pos, zoom) {
   };
 }
 
+/**
+ * Versión pequeña de una portada de Cloudinary para miniaturas (ranking del
+ * Dashboard): `ancho` en px físicos, sin recortar, así coverImgStyle sigue
+ * encuadrando igual. Otras URLs (o base64) se devuelven tal cual. Usar con un
+ * onError que vuelva a la original por si la cuenta no admite transformar.
+ */
+export function miniaturaPortada(url, ancho = 160) {
+  if (typeof url !== "string") return url;
+  return url.replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(?!c_|w_)/, `$1c_limit,w_${ancho},q_auto,f_auto/`);
+}
+
 /** Comprime y recorta una foto de perfil a un cuadrado pequeño (JPEG base64). */
 export function compressAvatar(file, size = 256) {
   return new Promise((resolve, reject) => {

@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { IconButton, IcoBack, MenuFila, Chevron, Glyph, IcoHourglass, IcoCheck, SHARE_PATHS } from "./ui.jsx";
+import { Fragment, useState } from "react";
+import { IconButton, IcoBack, MenuFila, Chevron, Glyph, IcoHourglass, IcoCheck, IcoShield, SHARE_PATHS } from "./ui.jsx";
 import { buildParticipant, groupRegistrations } from "../lib/tickets.js";
 import { capacityLabel, isSoldOut } from "../lib/capacity.js";
 import { getLocale } from "../lib/i18n.js";
+import { profileKeyFor } from "../../shared/profileFields.js";
 
 const SUB  = "rgba(229,238,255,0.5)";
 const TEXT = "#ffffff";
@@ -52,6 +53,71 @@ function exportCsv(event, registrations) {
   a.click();
 }
 
+const fechaHora = (ms) => new Date(Number(ms)).toLocaleString(getLocale(), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** Valor de un campo tal como lo escribió la persona; correo y teléfono, como
+ *  enlace para escribirle o llamarla por su evento. */
+function ValorCampo({ field, valor }) {
+  if (typeof valor === "boolean" || field.type === "checkbox") return valor ? "Sí" : "No";
+  const texto = Array.isArray(valor) ? valor.join(", ") : String(valor);
+  const clave = profileKeyFor(field);
+  if (clave === "email" && /^[^\s@]+@[^\s@]+$/.test(texto)) return <a href={`mailto:${texto}`}>{texto}</a>;
+  if (clave === "phone" && /\d{6,}/.test(texto.replace(/\D/g, ""))) return <a href={`tel:${texto.replace(/[^\d+]/g, "")}`}>{texto}</a>;
+  return texto;
+}
+
+/**
+ * Datos de una persona: lo que respondió en el formulario de ESTE evento, sus
+ * entradas y las autorizaciones que dio (con la versión de la Política). Nada
+ * más: ni su foto ni datos de su cuenta, que la Política no cubre entregar al
+ * organizador.
+ */
+function DetallePersona({ event, grupo }) {
+  const reg = grupo.items[0]; // la inscripción más reciente
+  const campos = (event.fields || []).filter((f) => {
+    const v = reg.data?.[f.id];
+    return !(v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length));
+  });
+  const promo = grupo.items.some((i) => i.consentMarketing);
+  const version = grupo.items.find((i) => i.policyVersion)?.policyVersion;
+  return (
+    <div className="crm-detalle ef-menu-in">
+      <h3>Datos del formulario</h3>
+      {campos.length ? (
+        <dl className="crm-datos">
+          {campos.map((f) => (
+            <Fragment key={f.id}>
+              <dt translate="no">{f.label}</dt>
+              <dd translate="no"><ValorCampo field={f} valor={reg.data[f.id]} /></dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : <p style={{ margin: 0, color: SUB }}>No respondió ningún campo.</p>}
+
+      <h3>{grupo.total === 1 ? "Entrada" : "Entradas"}</h3>
+      <dl className="crm-datos">
+        {grupo.items.map((i) => (
+          <Fragment key={i.id}>
+            <dt style={{ fontFamily: "monospace", fontSize: 12 }} translate="no">{i.id}</dt>
+            <dd>
+              {i.approved === false ? "Por aprobar" : i.used ? (i.checkedInAt ? `Ingresó · ${fechaHora(i.checkedInAt)}` : "Ingresó") : "Aún no ingresa"}
+              <span style={{ display: "block", fontSize: 12, color: SUB, marginTop: 1 }}>{`Inscrito · ${fechaHora(i.ts)}`}</span>
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+
+      <h3>Autorizaciones</h3>
+      <dl className="crm-datos">
+        <dt>Tratamiento de datos</dt>
+        <dd>{version ? `Aceptó la Política de privacidad (versión ${version})` : "Aceptó la Política de privacidad"}</dd>
+        <dt>Promociones</dt>
+        <dd className={promo ? undefined : "crm-no-promo"}>{promo ? "Autorizó recibirlas" : "No autorizó: no le envíes publicidad"}</dd>
+      </dl>
+    </div>
+  );
+}
+
 // `readOnly`: vista del administrador de la plataforma sobre un evento ajeno —
 // solo consulta y exportación (que avisa con `onExport` para registrarla).
 export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSetApproval, initialFilter = "todos", readOnly = false, onExport }) {
@@ -62,6 +128,7 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
 
   const [filtro, setFiltro] = useState(initialFilter);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [abierta, setAbierta] = useState(null); // persona desplegada (clave del grupo)
   const cerrada = isSoldOut(event);
   // Una fila por persona, no por entrada: quien reservó 3 aparecía 3 veces.
   const grupos = groupRegistrations(event, regs);
@@ -151,6 +218,15 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
         </div>
       )}
 
+      {/* Recordatorio para el organizador (Responsable del tratamiento,
+          Términos §5): para qué puede usar estos datos. */}
+      {!readOnly && regs.length > 0 && (
+        <p className="crm-aviso">
+          <IcoShield size={18} />
+          <span>Estos datos te los dieron tus asistentes para este evento. Úsalos solo para gestionarlo y envía promociones únicamente a quien las autorizó. Toca a una persona para ver sus datos.</span>
+        </p>
+      )}
+
       <div className="panel-card">
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -172,11 +248,19 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
                 visibles.map((g) => {
                   const ids = g.items.map((i) => i.id);
                   const pendientesIds = g.items.filter((i) => i.approved === false).map((i) => i.id);
+                  const abiertaEsta = abierta === g.key;
                   return (
-                    <tr key={g.key} style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-                      <td style={{ padding: 12, color: TEXT }}>
-                        <div translate="no" style={{ fontWeight: 700 }}>{g.name}</div>
-                        {g.email && <div style={{ fontSize: 11.5, color: SUB, marginTop: 2 }}>{g.email}</div>}
+                    <Fragment key={g.key}>
+                    <tr style={{ borderBottom: abiertaEsta ? "none" : "1px solid rgba(255,255,255,0.05)" }}>
+                      <td style={{ padding: 0, color: TEXT }}>
+                        <button type="button" className="crm-persona" aria-expanded={abiertaEsta}
+                          onClick={() => setAbierta(abiertaEsta ? null : g.key)}>
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span translate="no" style={{ display: "block", fontWeight: 700 }}>{g.name}</span>
+                            {g.email && <span translate="no" style={{ display: "block", fontSize: 11.5, color: SUB, marginTop: 2 }}>{g.email}</span>}
+                          </span>
+                          <Chevron open={abiertaEsta} />
+                        </button>
                       </td>
                       <td style={{ padding: 12, whiteSpace: "nowrap" }}>
                         <span style={{ fontWeight: 800, color: g.total > 1 ? "#34d399" : TEXT, fontSize: 14 }}>{g.total}</span>
@@ -226,6 +310,12 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
                         </td>
                       )}
                     </tr>
+                    {abiertaEsta && (
+                      <tr className="crm-detalle-fila">
+                        <td colSpan={needsApproval ? 6 : 5}><DetallePersona event={event} grupo={g} /></td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })
               )}

@@ -261,6 +261,100 @@ body::after {
 .dash-calor { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; max-width: 40px; height: 28px; padding: 0; border-radius: 8px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dash-calor-vacio { color: rgba(229, 238, 255, 0.3); }
 
+/* ── Dashboard: periodo de las cuatro cifras (Todo · Semana · Mes · Año ·
+   Fechas). Mismo control segmentado que el del gráfico (pista gris, activo en
+   blanco), a lo ancho en el móvil. Debajo, el periodo con flechas. */
+.dash-periodo { margin-bottom: 10px; }
+.dash-seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
+.dash-seg button {
+  flex: 1 1 0; min-width: 0; height: 34px; padding: 0 6px; border: none; border-radius: 999px;
+  background: transparent; color: rgba(229, 238, 255, 0.64); font: inherit; font-size: 13.5px; font-weight: 600;
+  cursor: pointer; white-space: nowrap;
+}
+.dash-seg button[aria-pressed="true"] { background: #fff; color: #000; }
+.dash-seg button:active { background: rgba(255, 255, 255, 0.14); }
+.dash-seg button[aria-pressed="true"]:active { background: #e9edf5; }
+.dash-periodo-nav { display: flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 44px; }
+.dash-flecha {
+  width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center;
+  border: none; border-radius: 14px; background: transparent; color: #fff; cursor: pointer;
+}
+.dash-flecha:active { background: rgba(255, 255, 255, 0.1); }
+.dash-periodo-txt {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: none; background: transparent; color: #fff; font: inherit; padding: 2px 4px; border-radius: 12px;
+}
+button.dash-periodo-txt { cursor: pointer; }
+.dash-periodo-t1 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dash-periodo-t2 { font-size: 12.5px; color: rgba(229, 238, 255, 0.56); margin-top: 1px; white-space: nowrap; }
+.dash-periodo-rango {
+  flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: none; border-radius: 14px; background: var(--tf-field); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.dash-periodo-rango:active { background: var(--tf-surface-2); }
+.dash-hoja-sub { margin: 2px 0 0; padding: 0 20px; text-align: center; font-size: 13px; color: rgba(229, 238, 255, 0.56); }
+
+/* Cifra que se puede tocar (Inscritos con un evento elegido → su lista). */
+.dash-kpi-boton { width: 100%; border: none; color: #fff; font: inherit; cursor: pointer; }
+.dash-kpi-accion {
+  display: inline-flex; align-items: center; gap: 2px; margin-top: 9px; padding: 4px 8px 4px 11px;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-size: 12px; font-weight: 600; color: #fff;
+}
+
+/* ── Dashboard: ranking de eventos en tabla (miniatura, nombre y fecha,
+   inscritos, asistencia; en ordenador también visitas y ocupación). Cada
+   columna con cifras ordena al tocar su cabecera. */
+.dash-rank { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 300px; }
+.dash-rank th { font-size: 12px; font-weight: 600; color: rgba(229, 238, 255, 0.56); padding: 0 4px 6px; white-space: nowrap; text-align: start; }
+.dash-rank td { padding: 8px 4px; border-top: 1px solid var(--tf-divider); vertical-align: middle; }
+.dash-rank .dash-rank-pos { text-align: center; padding-left: 0; padding-right: 0; font-size: 13px; font-weight: 600; color: rgba(229, 238, 255, 0.42); }
+.dash-rank th.dash-rank-num, .dash-rank td.dash-rank-num { text-align: end; }
+.dash-rank th button {
+  border: none; background: transparent; padding: 4px 0; font: inherit; color: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+}
+.dash-rank th button.activa { color: #fff; }
+.dash-rank-fila { cursor: pointer; }
+.dash-rank-fila:active td { background: rgba(255, 255, 255, 0.06); }
+.dash-rank-ev {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 0; border: none;
+  background: transparent; color: #fff; font: inherit; text-align: left; cursor: pointer;
+}
+.dash-mini { flex-shrink: 0; display: block; overflow: hidden; border-radius: 10px; background: rgba(255, 255, 255, 0.08); }
+.dash-rank-valor { display: block; font-size: 15.5px; font-weight: 600; color: #fff; }
+/* El nombre del evento en dos líneas: en el móvil la columna es estrecha y
+   con una sola casi no se leía. */
+.dash-rank .dash-celda-tit { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; overflow-wrap: anywhere; }
+.dash-rank-de { display: block; font-size: 11.5px; color: rgba(229, 238, 255, 0.42); white-space: nowrap; }
+.dash-rank-vacio { font-size: 15.5px; color: rgba(229, 238, 255, 0.3); }
+.dash-rank-mas { width: 100%; margin-top: 6px; }
+
+/* ── Inscritos: datos de una persona (se despliega bajo su fila) ──────────
+   La tabla se desplaza a lo ancho en el móvil: el detalle queda pegado a la
+   izquierda y con el ancho de la pantalla para que se lea sin desplazar. */
+.crm-persona {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 12px; border: none;
+  background: transparent; color: #fff; font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.crm-detalle-fila > td { padding: 0 0 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.crm-detalle {
+  position: sticky; left: 0; box-sizing: border-box;
+  width: min(560px, calc(100vw - 40px)); margin: 0 12px; padding: 14px 14px 12px;
+  border-radius: 16px; background: var(--tf-field); font-size: 13.5px; color: #fff;
+}
+.crm-detalle h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(229, 238, 255, 0.56); }
+.crm-detalle h3:not(:first-child) { margin-top: 16px; }
+.crm-datos { margin: 0; display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 7px 12px; }
+.crm-datos dt { color: rgba(229, 238, 255, 0.56); overflow-wrap: anywhere; }
+.crm-datos dd { margin: 0; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.crm-datos a { color: #fff; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.35); text-underline-offset: 2px; }
+.crm-aviso {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px;
+  border-radius: 16px; background: var(--tf-surface); font-size: 13px; line-height: 1.45; color: rgba(229, 238, 255, 0.78);
+}
+.crm-aviso svg { flex-shrink: 0; margin-top: 1px; color: var(--tf-accent); }
+.crm-no-promo { color: #fbbf24; }
+
 .tf-body {
   flex: 1;
   display: flex;
@@ -1021,6 +1115,12 @@ select:-webkit-autofill {
   .soft-btn-primary:not(:disabled):hover { background: var(--tf-accent-press); }
   .soft-btn-ghost:not(:disabled):hover { background: rgba(255,255,255,0.22); }
   .ef-hover-fill:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.10); }
+  .dash-seg button:not([aria-pressed="true"]):hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+  .dash-flecha:hover, button.dash-periodo-txt:hover { background: rgba(255, 255, 255, 0.08); }
+  .dash-periodo-rango:hover { background: var(--tf-surface-2); }
+  .dash-rank-fila:hover td { background: rgba(255, 255, 255, 0.05); }
+  .dash-rank th button:hover { color: #fff; }
+  .crm-persona:hover { background: rgba(255, 255, 255, 0.05); }
   .ef-hover-fill:active { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.16); }
   .soft-btn.ef-hover-fill:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.08); }
   .ef-pill:hover { background: rgba(255,255,255,0.14); }

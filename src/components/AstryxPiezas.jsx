@@ -72,6 +72,16 @@ export function CalendarioMes({ value, focusDate, min, max, onChange }) {
   );
 }
 
+/** Calendario para elegir un rango (Dashboard → periodo "Fechas"). Semana de
+ *  lunes a domingo, como el periodo "Semana". */
+export function CalendarioRango({ value, focusDate, min, max, onChange }) {
+  return (
+    <Ambito>
+      <Calendar mode="range" value={value} focusDate={focusDate} min={min} max={max} weekStartsOn={1} onChange={onChange} />
+    </Ambito>
+  );
+}
+
 export function BotonListo({ onClick }) {
   return (
     <Ambito>

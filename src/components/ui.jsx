@@ -71,6 +71,7 @@ export const IcoAlert     = (p) => trazo(<><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1
 export const IcoHourglass = (p) => trazo(<><path d="M5 22h14" /><path d="M5 2h14" /><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22" /><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2" /></>, p);
 export const IcoCheck     = (p) => trazo(<path d="M20 6 9 17l-5-5" />, p);
 export const IcoX         = (p) => trazo(<><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>, p);
+export const IcoShield    = (p) => trazo(<><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3z" /><path d="m9 12 2.2 2.2L15.5 10" /></>, p);
 export const IcoCheckCircle = (p) => trazo(<><circle cx="12" cy="12" r="10" /><path d="m8 12.5 2.8 2.8L16 9.8" /></>, p);
 export const IcoMailbox   = (p) => trazo(<><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7.5 8.5 6 8.5-6" /></>, p);
 export const IcoMove      = (p) => trazo(<><path d="m5 9-3 3 3 3" /><path d="m9 5 3-3 3 3" /><path d="m15 19-3 3-3-3" /><path d="m19 9 3 3-3 3" /><path d="M2 12h20" /><path d="M12 2v20" /></>, p);

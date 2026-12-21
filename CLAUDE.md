@@ -71,7 +71,7 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   Componentes de React Bits/shadcn: bajar la variante **JS-CSS** y copiarla a mano
   (estilos inline); nunca `shadcn init`, que mete Tailwind y reescribe el CSS.
 * **Astryx** (`@astryxdesign/core`, de Meta) solo en: Calendar (fecha en Crear
-  evento y `DateTimePicker`), ProgressBar (onboarding, escáner, Dashboard),
+  evento y `DateTimePicker`; rango en el periodo "Fechas" del Dashboard), ProgressBar (onboarding, escáner, Dashboard),
   AvatarGroup (Dashboard: últimos inscritos, **solo iniciales**; la Política no
   cubre dar al organizador la foto de perfil del asistente) y Button (solo dentro
   de esas piezas). Siempre vía `src/lib/astryx.jsx`: carga diferida con sustituto
@@ -97,6 +97,21 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   todos") **reescribe** ese paso (`replaceState`), nunca `history.back()`: con
   back la página saltaba (el navegador restaura el scroll) y el gesto de volver
   sacaba del Dashboard.
+  **Las 4 cifras** tienen su propio periodo (Todo · Semana · Mes · Año · Fechas,
+  con flechas y comparación con el periodo anterior; `ventanaDe`/
+  `cifrasDashboard` en `dashboardDatos.js`, guardado en `sessionStorage`
+  `ef_dash_periodo`). Inscritos = por fecha de inscripción; Asistencia,
+  Ocupación y Eventos = eventos que se celebran en el periodo. La asistencia
+  solo cuenta eventos que ya empezaron (uno futuro no la baja a 0 %). Con un
+  evento elegido el periodo se oculta y "Inscritos" se toca ("Ver datos") y
+  abre su lista. **"Tus eventos"** es una tabla de ranking (miniatura, nombre y
+  fecha, inscritos, % asistencia; en ordenador también visitas y ocupación),
+  ordenable por columna. Miniaturas con `miniaturaPortada` (`images.js`).
+* **Inscritos (`EventCrm.jsx`):** cada persona se despliega en la página con lo
+  que respondió en el formulario de ESE evento, sus entradas y sus
+  autorizaciones (versión de la Política, promociones sí/no). Nada de su cuenta
+  ni su foto. Lleva el aviso de uso (solo gestionar el evento; promociones solo
+  a quien las autorizó), que pide la sección 5 de los Términos.
 * **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
   ni IP, ni cuenta, ni cookie). Lo suma `POST /api/public/events/:slug/view`
   desde `/e/:slug`, una vez por pestaña (en memoria), sin contar al organizador.

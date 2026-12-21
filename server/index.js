@@ -234,6 +234,9 @@ async function getRegsForEvent(eventId) {
     id: r.ticket_id, eventId: r.event_id, data: JSON.parse(r.payload),
     ts: r.created_at, used: Boolean(r.used), checkedInAt: r.checked_in_at,
     consentPrivacy: Boolean(r.consent_privacy), consentMarketing: Boolean(r.consent_marketing),
+    // Versión de la Política que aceptó: el organizador (Responsable) debe
+    // poder probar la autorización de cada titular.
+    policyVersion: r.policy_version || null,
     approved: r.approved == null ? true : Boolean(r.approved),
     email: r.email || null,
   }));
@@ -1127,6 +1130,7 @@ app.get("/api/events", requireDb, authMiddleware, async (req, res) => {
           id: r.ticket_id, eventId: r.event_id, data: JSON.parse(r.payload),
           ts: r.created_at, used: Boolean(r.used), checkedInAt: r.checked_in_at,
           consentPrivacy: Boolean(r.consent_privacy), consentMarketing: Boolean(r.consent_marketing),
+          policyVersion: r.policy_version || null,
           approved: r.approved == null ? true : Boolean(r.approved),
           email: r.email || null,
         });

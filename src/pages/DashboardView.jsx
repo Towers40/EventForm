@@ -1,25 +1,28 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { getCapacityMax } from "../lib/capacity.js";
 import { SHARE_PATHS } from "../components/ui.jsx";
 import { CategoryIcon } from "../lib/categoryIcons.jsx";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
 import "../styles/typeform.css";
-import { coverImgStyle } from "../lib/images.js";
+import { coverImgStyle, miniaturaPortada } from "../lib/images.js";
 import { mes } from "../lib/i18n.js";
-import { BarraProgreso, GrupoAvatares } from "../lib/astryx.jsx";
+import { BarraProgreso, GrupoAvatares, CalendarioRango, BotonListo } from "../lib/astryx.jsx";
 import { profileKeyFor } from "../../shared/profileFields.js";
-import { calcularVuelven } from "./dashboardDatos.js";
+import { calcularVuelven, ventanaDe, cifrasDashboard, asistenciaDe, desdeIso, isoLocal } from "./dashboardDatos.js";
 
 // ─── Dashboard del organizador ──────────────────────────────────────────────
 //
 // Pensado para responder, en este orden, lo que un organizador se pregunta:
 //   1. ¿Hay algo que requiera mi acción?   → avisos (solicitudes por aprobar)
-//   2. ¿Cómo voy?                          → 4 cifras grandes
+//   2. ¿Cómo voy?                          → 4 cifras grandes, por periodo
 //   3. ¿Va a más o a menos?                → inscripciones en el tiempo
 //   4. ¿Qué es lo próximo?                 → próximo evento con accesos directos
-//   5. ¿Qué funciona mejor?                → ranking de eventos (tocable)
-// Dos filtros arriba (periodo y evento) gobiernan TODO lo de debajo; antes las
-// cifras eran globales y el detalle por evento vivía escondido en un acordeón.
+//   5. ¿Qué funciona mejor?                → ranking de eventos en tabla (tocable)
+// Dos filtros arriba (Todos/Próximos/Pasados y evento) gobiernan TODO lo de
+// debajo. Las cuatro cifras tienen además su propio periodo (semana, mes, año
+// o fechas) para analizar un tramo concreto; con un evento elegido no se
+// muestra: las cifras son las de ese evento y "Inscritos" abre su lista.
 
 const TEXT  = "#ffffff";
 const SUB   = "rgba(229,238,255,0.64)";
@@ -28,6 +31,7 @@ const ACCENT = "var(--tf-accent)";
 const MUJER = "#f2a2c0";
 const DIA = 86400000;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MESES_LARGOS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
 /** Fecha del evento (YYYY-MM-DD), venga del campo nuevo o del viejo. */
 const fechaDe = (ev) => ev.startDate || ev.date || "";
@@ -89,13 +93,43 @@ function Pildora({ activa, children, onClick }) {
   );
 }
 
-function Kpi({ valor, etiqueta, nota, notaColor }) {
+/** Cifra grande. Con `onClick` es un botón y muestra `accion` (p. ej. "Ver
+ *  datos") para que se vea que se puede tocar. Dentro de un botón solo van
+ *  <span> (en bloque), no <div>. */
+function Kpi({ valor, etiqueta, nota, notaColor, onClick, accion, ariaLabel }) {
+  const contenido = (<>
+    <span style={{ display: "block", fontSize: 34, fontWeight: 600, letterSpacing: "-0.035em", lineHeight: 1, color: TEXT }}>{valor}</span>
+    <span style={{ display: "block", fontSize: 13.5, color: SUB, marginTop: 8 }}>{etiqueta}</span>
+    {nota && <span style={{ display: "block", fontSize: 12, color: notaColor || MUTED, marginTop: 4, fontWeight: notaColor ? 600 : 400 }}>{nota}</span>}
+    {accion && (
+      <span className="dash-kpi-accion">
+        {accion}
+        <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+      </span>
+    )}
+  </>);
+  const estilo = { padding: "18px 10px 16px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" };
+  if (!onClick) return <div className="panel-card" style={estilo}>{contenido}</div>;
   return (
-    <div className="panel-card" style={{ padding: "18px 10px 16px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" }}>
-      <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: "-0.035em", lineHeight: 1, color: TEXT }}>{valor}</div>
-      <div style={{ fontSize: 13.5, color: SUB, marginTop: 8 }}>{etiqueta}</div>
-      {nota && <div style={{ fontSize: 12, color: notaColor || MUTED, marginTop: 4, fontWeight: notaColor ? 600 : 400 }}>{nota}</div>}
-    </div>
+    <button type="button" className="panel-card dash-kpi-boton ef-hover-fill" onClick={onClick} aria-label={ariaLabel} style={estilo}>
+      {contenido}
+    </button>
+  );
+}
+
+/** Miniatura de la portada (o la baldosa de la categoría si no tiene). Pide a
+ *  Cloudinary una versión pequeña y, si falla, vuelve a la original. */
+function Miniatura({ ev, tam = 40, radio = 10 }) {
+  const original = ev.headerImage || "";
+  const ancho = Math.min(640, tam * 4 * Math.ceil(Math.max(1, Number(ev.imageZoom) || 1)));
+  const [src, setSrc] = useState(() => miniaturaPortada(original, ancho));
+  if (!original) return <CategoryIcon slug={ev.category || "otro"} size={tam} />;
+  return (
+    <span className="dash-mini" style={{ width: tam, height: tam, borderRadius: radio }}>
+      <img src={src} alt="" width={tam} height={tam} loading="lazy" decoding="async"
+        onError={() => { if (src !== original) setSrc(original); }}
+        style={coverImgStyle(ev.imagePos, ev.imageZoom)} />
+    </span>
   );
 }
 
@@ -198,7 +232,8 @@ function GraficoInscripciones({ regs, rango, alto = 110 }) {
         {delta != null && (
           <span style={{ marginLeft: "auto", fontSize: 12.5, fontWeight: 600, padding: "3px 8px", borderRadius: 999,
             color: delta >= 0 ? "#6ee7b7" : "#fca5a5", background: delta >= 0 ? "rgba(52,211,153,0.14)" : "rgba(248,113,113,0.14)" }}>
-            {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}% vs. periodo anterior
+            {/* Un solo texto: así lo traduce el patrón de en.js/pt.js. */}
+            {`${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}% vs. periodo anterior`}
           </span>
         )}
       </div>
@@ -277,14 +312,264 @@ function Vuelven({ datos }) {
   );
 }
 
+// ── Periodo de las cifras ───────────────────────────────────────────────────
+const TIPOS_PERIODO = [["todo", "Todo"], ["semana", "Semana"], ["mes", "Mes"], ["anio", "Año"], ["fechas", "Fechas"]];
+const CLAVE_PERIODO = "ef_dash_periodo"; // sessionStorage: sobrevive a abrir Inscritos y volver
+
+function leerPeriodo() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(CLAVE_PERIODO) || "null");
+    if (v && TIPOS_PERIODO.some(([k]) => k === v.tipo)) {
+      return { tipo: v.tipo, salto: Number(v.salto) || 0, fechas: v.fechas?.start && v.fechas?.end ? v.fechas : null };
+    }
+  } catch { /* sin almacenamiento */ }
+  return { tipo: "todo", salto: 0, fechas: null };
+}
+
+const diaMes = (d, conAnio) => `${d.getDate()} ${mes(d.getMonth(), "short", MESES_CORTOS)}${conAnio ? ` ${d.getFullYear()}` : ""}`;
+
+/** "21 – 27 dic", "29 dic – 4 ene 2027"… El año solo si no es el actual. */
+function rangoTxt(desde, hasta) {
+  const a = desdeIso(desde), b = desdeIso(hasta);
+  const anio = new Date().getFullYear();
+  if (desde === hasta) return diaMes(a, a.getFullYear() !== anio);
+  const otroAnio = a.getFullYear() !== b.getFullYear();
+  if (!otroAnio && a.getMonth() === b.getMonth()) return `${a.getDate()} – ${diaMes(b, b.getFullYear() !== anio)}`;
+  return `${diaMes(a, otroAnio || a.getFullYear() !== anio)} – ${diaMes(b, otroAnio || b.getFullYear() !== anio)}`;
+}
+
+/** Título (relativo si lo hay: "Esta semana", "Mes pasado"…) y fechas. */
+function etiquetaPeriodo(v) {
+  const a = desdeIso(v.desde);
+  const rel = (cero, menos, mas) => (v.salto === 0 ? cero : v.salto === -1 ? menos : v.salto === 1 ? mas : null);
+  if (v.tipo === "semana") return { titulo: rel("Esta semana", "Semana pasada", "Próxima semana"), fechas: rangoTxt(v.desde, v.hasta) };
+  if (v.tipo === "mes") return { titulo: rel("Este mes", "Mes pasado", "Próximo mes"), fechas: `${mes(a.getMonth(), "long", MESES_LARGOS)} ${a.getFullYear()}` };
+  if (v.tipo === "anio") return { titulo: rel("Este año", "Año pasado", "Próximo año"), fechas: String(a.getFullYear()) };
+  return { titulo: null, fechas: rangoTxt(v.desde, v.hasta) };
+}
+
+// Con qué se compara (para las notas): "vs. mes anterior", "0 la semana anterior".
+const ANTERIOR = { semana: ["la", "semana"], mes: ["el", "mes"], anio: ["el", "año"], fechas: ["el", "periodo"] };
+
+function notaInscritos(actual, previo, tipo) {
+  const [art, nombre] = ANTERIOR[tipo] || ANTERIOR.fechas;
+  if (!previo) return { txt: `${previo || 0} ${art} ${nombre} anterior`, color: null };
+  const d = Math.round(((actual - previo) / previo) * 100);
+  if (d === 0) return { txt: `igual que ${art} ${nombre} anterior`, color: null };
+  return { txt: `${d > 0 ? "▲" : "▼"} ${Math.abs(d)}% vs. ${nombre} anterior`, color: d > 0 ? "#6ee7b7" : "#fca5a5" };
+}
+
+function notaEventos(c) {
+  const real = c.realizados === 1 ? "1 realizado" : `${c.realizados} realizados`;
+  const prox = c.proximos === 1 ? "1 próximo" : `${c.proximos} próximos`;
+  if (!c.eventos) return "sin eventos en el periodo";
+  if (!c.proximos) return real;
+  if (!c.realizados) return prox;
+  return `${real} · ${prox}`;
+}
+
+const Flecha = ({ d }) => (
+  <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+
+/** Todo · Semana · Mes · Año · Fechas, y debajo el periodo con flechas (o, en
+ *  "Fechas", el rango, que se toca para cambiarlo). */
+function SelectorPeriodo({ tipo, ventana, onTipo, onSalto, onHoy, onFechas }) {
+  const et = ventana ? etiquetaPeriodo(ventana) : null;
+  return (
+    <div className="dash-periodo">
+      <div className="dash-seg" role="group" aria-label="Periodo de las cifras">
+        {TIPOS_PERIODO.map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={tipo === k} onClick={() => onTipo(k)}>{l}</button>
+        ))}
+      </div>
+      {ventana && (
+        <div className="dash-periodo-nav">
+          {tipo === "fechas" ? (
+            <button type="button" className="dash-periodo-rango" onClick={onFechas} aria-label="Cambiar las fechas">
+              <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+              <span translate="no">{et.fechas}</span>
+            </button>
+          ) : (<>
+            <button type="button" className="dash-flecha" onClick={() => onSalto(-1)} aria-label="Periodo anterior"><Flecha d="m15 18-6-6 6-6" /></button>
+            {/* Lejos de hoy, tocar el periodo vuelve al actual. */}
+            {ventana.salto !== 0 ? (
+              <button type="button" className="dash-periodo-txt" onClick={onHoy} title="Volver al periodo actual">
+                {et.titulo && <span className="dash-periodo-t1">{et.titulo}</span>}
+                <span className={et.titulo ? "dash-periodo-t2" : "dash-periodo-t1"} translate="no">{et.fechas}</span>
+              </button>
+            ) : (
+              <span className="dash-periodo-txt" aria-live="polite">
+                {et.titulo && <span className="dash-periodo-t1">{et.titulo}</span>}
+                <span className={et.titulo ? "dash-periodo-t2" : "dash-periodo-t1"} translate="no">{et.fechas}</span>
+              </span>
+            )}
+            <button type="button" className="dash-flecha" onClick={() => onSalto(1)} aria-label="Periodo siguiente"><Flecha d="m9 18 6-6-6-6" /></button>
+          </>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Hoja (como la de la fecha de Crear evento) para elegir el rango de días. */
+function HojaFechas({ valor, onListo, onCerrar }) {
+  const [borrador, setBorrador] = useState(valor);
+  useEffect(() => {
+    const tecla = (e) => { if (e.key === "Escape") onCerrar(); };
+    document.addEventListener("keydown", tecla);
+    return () => document.removeEventListener("keydown", tecla);
+  }, [onCerrar]);
+  return createPortal(
+    <div className="dtp-hoja-fondo" onClick={onCerrar}>
+      <div className="dtp-hoja" role="dialog" aria-modal="true" aria-labelledby="dash-hoja-titulo" onClick={(e) => e.stopPropagation()}>
+        <p id="dash-hoja-titulo" className="dtp-hoja-titulo">Elige las fechas</p>
+        <p className="dash-hoja-sub">Toca el primer día y después el último.</p>
+        <div className="dtp-hoja-cuerpo">
+          <div className="dtp-calendar">
+            <CalendarioRango value={borrador} focusDate={borrador?.end || isoLocal(new Date())} onChange={(r) => r?.start && r?.end && setBorrador(r)} />
+          </div>
+        </div>
+        <div className="dtp-hoja-pie">
+          <BotonListo onClick={() => onListo(borrador)} />
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+// ── Ranking de eventos (tabla) ──────────────────────────────────────────────
+const ORDEN_TXT = { inscritos: "por inscritos", asistencia: "por asistencia", visitas: "por visitas", ocupacion: "por ocupación" };
+const FILAS_RANKING = 8;
+
+/** Tus eventos en tabla de ranking: miniatura, nombre y fecha, inscritos y %
+ *  de asistencia (en ordenador, además visitas y ocupación). Tocar una
+ *  cabecera ordena por esa columna; tocar un evento lo elige arriba. */
+function RankingEventos({ eventos, hoy, escritorio, onElegir }) {
+  const [orden, setOrden] = useState("inscritos");
+  const [todos, setTodos] = useState(false);
+  const filas = useMemo(() => {
+    const lista = eventos.map((ev) => {
+      const n = (ev.registrations || []).length;
+      const cap = getCapacityMax(ev.capacity, ev);
+      return { ev, n, cap, asis: asistenciaDe(ev, hoy), visitas: ev.viewsSince ? ev.views || 0 : null, ocup: cap ? pct(n, cap) : null };
+    });
+    const val = (x) => (orden === "inscritos" ? x.n : orden === "asistencia" ? x.asis : orden === "visitas" ? x.visitas : x.ocup);
+    // Sin dato ("—") al final; empates, por inscritos.
+    return lista.sort((a, b) => {
+      const va = val(a), vb = val(b);
+      if (va == null || vb == null) return (va == null) - (vb == null) || b.n - a.n;
+      return vb - va || b.n - a.n;
+    });
+  }, [eventos, hoy, orden]);
+
+  const visibles = todos ? filas : filas.slice(0, FILAS_RANKING);
+  const elegir = (id) => { onElegir?.(id); window.scrollTo(0, 0); };
+  const cabecera = (k, texto) => (
+    <th scope="col" className="dash-rank-num" aria-sort={orden === k ? "descending" : "none"}>
+      <button type="button" className={orden === k ? "activa" : ""} onClick={() => setOrden(k)}>
+        {texto}
+        {orden === k && <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>}
+      </button>
+    </th>
+  );
+
+  return (
+    <Seccion titulo="Tus eventos" accion={<span style={{ fontSize: 12.5, color: MUTED, whiteSpace: "nowrap" }}>{ORDEN_TXT[orden]}</span>}>
+      <div className="dash-tabla">
+        <table className="dash-rank" aria-label="Ranking de tus eventos">
+          <colgroup>
+            <col style={{ width: 22 }} />
+            <col />
+            {escritorio && <col style={{ width: 82 }} />}
+            <col style={{ width: escritorio ? 86 : 66 }} />
+            {escritorio && <col style={{ width: 94 }} />}
+            <col style={{ width: escritorio ? 98 : 58 }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className="dash-rank-pos">#</th>
+              <th scope="col">Evento</th>
+              {escritorio && cabecera("visitas", "Visitas")}
+              {cabecera("inscritos", "Inscritos")}
+              {escritorio && cabecera("ocupacion", "Ocupación")}
+              {cabecera("asistencia", escritorio ? "Asistencia" : "Asist.")}
+            </tr>
+          </thead>
+          <tbody>
+            {visibles.map((x, i) => (
+              <tr key={x.ev.id} className="dash-rank-fila" onClick={() => elegir(x.ev.id)}>
+                <td className="dash-rank-pos">{i + 1}</td>
+                <td>
+                  <button type="button" className="dash-rank-ev" onClick={(e) => { e.stopPropagation(); elegir(x.ev.id); }}>
+                    <Miniatura key={x.ev.headerImage || x.ev.id} ev={x.ev} tam={escritorio ? 44 : 40} />
+                    <span className="dash-celda-ev">
+                      {x.ev.title ? <span className="dash-celda-tit" translate="no">{x.ev.title}</span> : <span className="dash-celda-tit">Sin título</span>}
+                      <span className="dash-celda-sub">
+                        <span>{fechaCorta(fechaDe(x.ev))}</span>
+                        {/* Visitas: en el móvil van aquí; en ordenador tienen columna. */}
+                        {!escritorio && x.visitas != null && <> · <span>{x.visitas === 1 ? "1 visita" : `${x.visitas} visitas`}</span></>}
+                      </span>
+                    </span>
+                  </button>
+                </td>
+                {escritorio && (
+                  <td className="dash-rank-num">
+                    {x.visitas != null ? <span className="dash-rank-valor">{x.visitas}</span> : <span className="dash-rank-vacio">—</span>}
+                  </td>
+                )}
+                <td className="dash-rank-num">
+                  <span className="dash-rank-valor">{x.n}</span>
+                  {x.cap ? <span className="dash-rank-de">{`de ${x.cap}`}</span> : null}
+                </td>
+                {escritorio && (
+                  <td className="dash-rank-num">
+                    {x.ocup != null ? <span className="dash-rank-valor">{`${x.ocup}%`}</span> : <span className="dash-rank-vacio">—</span>}
+                  </td>
+                )}
+                <td className="dash-rank-num">
+                  {x.asis != null ? <span className="dash-rank-valor">{`${x.asis}%`}</span> : <span className="dash-rank-vacio" title="Aún no empieza">—</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {filas.length > FILAS_RANKING && (
+        <button type="button" className="soft-btn soft-btn-ghost dash-rank-mas" onClick={() => setTodos((v) => !v)}>
+          {todos ? "Ver menos" : `Ver todos (${filas.length})`}
+        </button>
+      )}
+    </Seccion>
+  );
+}
+
 // ── Vista ───────────────────────────────────────────────────────────────────
 // El evento elegido (eventoId, "" = todos) lo guarda HostApp en el historial:
 // así "atrás" vuelve a todos los eventos y no a la pantalla anterior.
 export default function DashboardView({ events = [], eventoId = "", onElegir, onNew, onOpen, onValidate, onShare }) {
   const [periodo, setPeriodo] = useState("todos");     // proximos | pasados | todos
   const [rango, setRango] = useState(30);               // días del gráfico
+  const [cifrasP, setCifrasP] = useState(leerPeriodo);  // periodo de las 4 cifras
+  const [hojaFechas, setHojaFechas] = useState(false);
   const escritorio = useIsDesktop();
   const hoy = hoyISO();
+
+  useEffect(() => {
+    try { sessionStorage.setItem(CLAVE_PERIODO, JSON.stringify(cifrasP)); } catch { /* sin almacenamiento */ }
+  }, [cifrasP]);
+  const elegirTipo = (tipo) => {
+    // Tocar el periodo ya elegido vuelve al actual (esta semana, este mes…).
+    if (tipo === cifrasP.tipo) { if (tipo === "fechas") setHojaFechas(true); else setCifrasP((p) => ({ ...p, salto: 0 })); return; }
+    if (tipo === "fechas") {
+      const fin = new Date(); const ini = new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() - 29);
+      setCifrasP((p) => ({ tipo, salto: 0, fechas: p.fechas || { start: isoLocal(ini), end: isoLocal(fin) } }));
+      setHojaFechas(true);
+      return;
+    }
+    setCifrasP((p) => ({ ...p, tipo, salto: 0 }));
+  };
 
   // Eventos dentro del periodo (sin borradores).
   const enPeriodo = useMemo(() => {
@@ -304,18 +589,12 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
 
   const m = useMemo(() => {
     const regs = alcance.flatMap((e) => e.registrations || []);
-    const checkins = regs.filter((r) => r.used).length;
-    let aforo = 0, conAforo = 0, regsConAforo = 0;
-    for (const e of alcance) {
-      const cap = getCapacityMax(e.capacity, e);
-      if (cap) { aforo += cap; conAforo++; regsConAforo += (e.registrations || []).length; }
-    }
     const semana = Date.now() - 7 * DIA;
     const pendientes = alcance
       .map((e) => ({ ev: e, n: (e.registrations || []).filter((r) => r.approved === false).length }))
       .filter((x) => x.n > 0);
     return {
-      regs, checkins, aforo, conAforo, regsConAforo,
+      regs,
       nuevasSemana: regs.filter((r) => Number(r.ts) >= semana).length,
       proximos: alcance.filter((e) => esProximo(e, hoy)).length,
       pendientes,
@@ -330,10 +609,14 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
     return lista[0] || null;
   }, [events, elegido, hoy]);
 
-  const ranking = useMemo(
-    () => [...enPeriodo].sort((a, b) => (b.registrations?.length || 0) - (a.registrations?.length || 0)),
-    [enPeriodo]
+  // Las cuatro cifras: con un evento elegido, las de ese evento (sin periodo).
+  const ventana = useMemo(
+    // Con `hoy` (cambia a medianoche) "esta semana" se recalcula sola.
+    () => (elegido ? null : ventanaDe(cifrasP.tipo, cifrasP.salto, cifrasP.fechas, desdeIso(hoy))),
+    [elegido, cifrasP, hoy]
   );
+  const cifras = useMemo(() => cifrasDashboard(alcance, ventana, hoy, getCapacityMax), [alcance, ventana, hoy]);
+
   const genero = useMemo(() => generoDeEventos(alcance), [alcance]);
   const vuelven = useMemo(() => calcularVuelven(enPeriodo), [enPeriodo]);
 
@@ -351,9 +634,13 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
     );
   }
 
-  const total = m.regs.length;
-  const ocupacion = m.aforo ? pct(m.regsConAforo, m.aforo) : null;
-  const asistencia = pct(m.checkins, total);
+  const total = cifras.inscritos;
+  const ocupacion = cifras.aforo ? pct(cifras.regsConAforo, cifras.aforo) : null;
+  // Asistencia solo de eventos que ya empezaron: uno futuro no la baja a 0 %.
+  const asistencia = pct(cifras.checkins, cifras.regsRealizados);
+  const notaIns = ventana
+    ? notaInscritos(cifras.inscritos, cifras.inscritosPrevios, ventana.tipo)
+    : m.nuevasSemana > 0 ? { txt: `+${m.nuevasSemana} esta semana`, color: "#6ee7b7" } : { txt: "sin nuevas esta semana", color: null };
   const diasProx = proximo ? diasHasta(fechaDe(proximo)) : null;
 
   const bloqueGrafico = (<>
@@ -383,9 +670,7 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
           <Seccion titulo={elegido ? "Este evento" : "Próximo evento"}
             accion={<span style={{ fontSize: 12.5, fontWeight: 600, padding: "4px 10px", borderRadius: 999, background: "rgba(52,211,153,0.14)", color: "#6ee7b7" }}>{enDias(diasProx)}</span>}>
             <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 14 }}>
-              {proximo.headerImage
-                ? <span style={{ width: 52, height: 52, borderRadius: 14, overflow: "hidden", flexShrink: 0, display: "block" }}><img src={proximo.headerImage} alt="" width={52} height={52} style={coverImgStyle(proximo.imagePos, proximo.imageZoom)} /></span>
-                : <CategoryIcon slug={proximo.category || "otro"} size={52} />}
+              <Miniatura key={proximo.headerImage || proximo.id} ev={proximo} tam={52} radio={14} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.015em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} translate="no">{proximo.title}</div>
                 <div style={{ fontSize: 13.5, color: SUB, marginTop: 2 }}>
@@ -434,44 +719,10 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
   </>);
   // Público que vuelve: con varios eventos con inscritos y sin uno elegido.
   const bloqueVuelven = !elegido && vuelven.filas.length > 0 ? <Vuelven datos={vuelven} /> : null;
-  const bloqueRanking = (<>
-      {/* ── 5. Ranking (solo con varios eventos en el filtro) ── */}
-      {!elegido && ranking.length > 1 && (
-        <Seccion titulo="Tus eventos" accion={<span style={{ fontSize: 12.5, color: MUTED }}>por inscritos</span>}>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {ranking.slice(0, 8).map((e, i) => {
-              const n = (e.registrations || []).length;
-              const cap = getCapacityMax(e.capacity, e);
-              const ci = (e.registrations || []).filter((r) => r.used).length;
-              return (
-                <button key={e.id} type="button" className="ef-hover-fill" onClick={() => { onElegir?.(e.id); window.scrollTo(0, 0); }}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left",
-                    padding: "11px 6px", border: "none", borderRadius: 12, cursor: "pointer", background: "transparent", color: TEXT,
-                    borderTop: i ? "1px solid var(--tf-divider)" : "none",
-                  }}>
-                  <span style={{ width: 18, fontSize: 13, color: MUTED, fontWeight: 600, textAlign: "center", flexShrink: 0 }}>{i + 1}</span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.title || "Sin título"}</span>
-                    <span style={{ display: "block", fontSize: 12, color: MUTED, margin: "2px 0 6px" }}>
-                      {fechaCorta(fechaDe(e))}
-                      {e.viewsSince ? <> · <span>{e.views === 1 ? "1 visita" : `${e.views || 0} visitas`}</span></> : null}
-                      {ci ? ` · ${ci} check-ins` : ""}
-                    </span>
-                    <Barra valor={n} max={cap || Math.max(...ranking.map((x) => (x.registrations || []).length), 1)} alto={4} conAforo={!!cap} etiqueta="Inscritos" />
-                  </span>
-                  <span style={{ textAlign: "right", flexShrink: 0, minWidth: 44 }}>
-                    <span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>{n}</span>
-                    <span style={{ display: "block", fontSize: 11.5, color: MUTED }}>{cap ? `de ${cap}` : "inscritos"}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </Seccion>
-      )}
-
-  </>);
+  // Ranking: solo con varios eventos en el filtro.
+  const bloqueRanking = !elegido && enPeriodo.length > 1
+    ? <RankingEventos eventos={enPeriodo} hoy={hoy} escritorio={escritorio} onElegir={onElegir} />
+    : null;
 
   return (
     <div className="dash">
@@ -527,19 +778,34 @@ export default function DashboardView({ events = [], eventoId = "", onElegir, on
         </button>
       )}
 
-      {/* ── 2. Cifras clave ── */}
+      {/* ── 2. Cifras clave, con su periodo (sin evento elegido) ── */}
+      {!elegido && (
+        <SelectorPeriodo tipo={cifrasP.tipo} ventana={ventana}
+          onTipo={elegirTipo}
+          onSalto={(d) => setCifrasP((p) => ({ ...p, salto: p.salto + d }))}
+          onHoy={() => setCifrasP((p) => ({ ...p, salto: 0 }))}
+          onFechas={() => setHojaFechas(true)} />
+      )}
       <div className="dash-kpis">
-        <Kpi valor={total} etiqueta="Inscritos"
-          nota={m.nuevasSemana > 0 ? `+${m.nuevasSemana} esta semana` : "sin nuevas esta semana"}
-          notaColor={m.nuevasSemana > 0 ? "#6ee7b7" : null} />
+        {/* Con un evento elegido, "Inscritos" abre su lista con los datos de
+            cada persona (la misma vista de Inscritos de Mis eventos). */}
+        <Kpi valor={total} etiqueta="Inscritos" nota={notaIns.txt} notaColor={notaIns.color}
+          onClick={elegido ? () => onOpen?.(elegido.id) : undefined}
+          accion={elegido ? "Ver datos" : null}
+          ariaLabel={elegido ? "Ver los inscritos de este evento" : undefined} />
         <Kpi valor={asistencia != null ? `${asistencia}%` : "—"} etiqueta="Asistencia"
-          nota={`${m.checkins} de ${total} entraron`} />
+          nota={cifras.realizados ? `${cifras.checkins} de ${cifras.regsRealizados} entraron` : elegido ? "aún no empieza" : "sin eventos realizados"} />
         <Kpi valor={ocupacion != null ? `${ocupacion}%` : "—"} etiqueta="Ocupación"
-          nota={m.aforo ? `${m.regsConAforo} de ${m.aforo} cupos` : "sin aforo definido"} />
-        <Kpi valor={elegido ? (esProximo(elegido, hoy) ? enDias(diasHasta(fechaDe(elegido))) : "Pasado") : alcance.length}
+          nota={cifras.aforo ? `${cifras.regsConAforo} de ${cifras.aforo} cupos` : ventana && !cifras.eventos ? "sin eventos en el periodo" : "sin aforo definido"} />
+        <Kpi valor={elegido ? (esProximo(elegido, hoy) ? enDias(diasHasta(fechaDe(elegido))) : "Pasado") : cifras.eventos}
           etiqueta={elegido ? "Estado" : "Eventos"}
-          nota={elegido ? fechaCorta(fechaDe(elegido)) : `${m.proximos} ${m.proximos === 1 ? "próximo" : "próximos"}`} />
+          nota={elegido ? fechaCorta(fechaDe(elegido)) : ventana ? notaEventos(cifras) : `${m.proximos} ${m.proximos === 1 ? "próximo" : "próximos"}`} />
       </div>
+      {hojaFechas && (
+        <HojaFechas valor={cifrasP.fechas}
+          onCerrar={() => setHojaFechas(false)}
+          onListo={(r) => { setCifrasP((p) => ({ ...p, tipo: "fechas", salto: 0, fechas: r || p.fechas })); setHojaFechas(false); }} />
+      )}
 
       {/* Móvil: una columna (gráfico, próximo, público, ranking).
           Ordenador: dos columnas — lo que se analiza a la izquierda y lo que

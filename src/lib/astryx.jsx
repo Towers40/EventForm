@@ -4,7 +4,7 @@
 // aspecto (la barra plana de siempre, un hueco, nuestro botón). Así el panel
 // y el onboarding se abren tan rápido como antes de añadir Astryx.
 //
-// Uso: Calendar (fecha en Crear evento), ProgressBar (onboarding, escáner,
+// Uso: Calendar (fecha en Crear evento; rango en el Dashboard), ProgressBar (onboarding, escáner,
 // Dashboard), AvatarGroup (Dashboard) y Button (solo dentro de esas piezas).
 // Para añadir otra pieza: exportarla en AstryxPiezas.jsx y envolverla aquí.
 
@@ -14,6 +14,7 @@ const piezas = () => import("../components/AstryxPiezas.jsx");
 const BarraAx    = lazy(() => piezas().then((m) => ({ default: m.BarraProgreso })));
 const GrupoAx    = lazy(() => piezas().then((m) => ({ default: m.GrupoAvatares })));
 const CalendarAx = lazy(() => piezas().then((m) => ({ default: m.CalendarioMes })));
+const RangoAx    = lazy(() => piezas().then((m) => ({ default: m.CalendarioRango })));
 const ListoAx    = lazy(() => piezas().then((m) => ({ default: m.BotonListo })));
 
 /** Sustituto de la barra mientras carga Astryx: mismo alto y colores. */
@@ -58,6 +59,15 @@ export function CalendarioMes(props) {
   return (
     <Suspense fallback={<div style={{ height: 330 }} />}>
       <CalendarAx {...props} />
+    </Suspense>
+  );
+}
+
+/** Calendario para elegir un rango de días: `value` = { start, end } ISO. */
+export function CalendarioRango(props) {
+  return (
+    <Suspense fallback={<div style={{ height: 330 }} />}>
+      <RangoAx {...props} />
     </Suspense>
   );
 }
