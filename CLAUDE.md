@@ -33,7 +33,8 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
 * Logo = boleta "scan in★" (`marca/scanin-logo.svg`, ver `marca/README.md`). Ya
   lleva el nombre: **no** escribir "Scan In" al lado ni debajo. En la app:
   `ScanInLogo` (`src/lib/brand.jsx`). Favicon, iconos, `og-image.png` y el PNG de
-  los correos salen de `node scripts/brand-assets.mjs`; al regenerar, subir el
+  los correos (`server/assets`, incrustado con cid, nunca enlazado) salen de
+  `node scripts/brand-assets.mjs`; al regenerar, subir el
   `?v=` de `index.html`.
 
 ## 🌍 Idioma según el país (`src/lib/i18n.js`)
@@ -112,6 +113,8 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   autorizaciones (versión de la Política, promociones sí/no). Nada de su cuenta
   ni su foto. Lleva el aviso de uso (solo gestionar el evento; promociones solo
   a quien las autorizó), que pide la sección 5 de los Términos.
+* **Editar desde la página pública:** `/e/:slug` muestra "Editar evento" solo a
+  su organizador; abre `/app?editar=<id>` (HostApp) y "volver" regresa al evento.
 * **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
   ni IP, ni cuenta, ni cookie). Lo suma `POST /api/public/events/:slug/view`
   desde `/e/:slug`, una vez por pestaña (en memoria), sin contar al organizador.
@@ -159,6 +162,8 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   en la página pública): no inventar un punto aproximado. Calcular el cruce
   de calles con Photon falla por cientos de metros y Overpass bloquea (dic
   2026). Lugares de referencia validados en `CITY_LANDMARKS` (`colombia.js`).
+  El mapa incrustado (`LocationMap.jsx`) se ve oscuro con un filtro CSS sobre
+  el de OpenStreetMap; no cambiar de proveedor solo por el color.
 * **Entrada (ticket):** UNA sola vista, `TicketWallet.jsx` (boleta clara con
   portada + QR, acciones Ver evento / Cancelar o Revender / "+" con calendario,
   cómo llegar, compartir, PDF y contacto). La usan Mis tickets, la página del
@@ -166,8 +171,24 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   columnas. No crear otra vista de entrada: añadir props a esta.
 * **Menús desplegables:** se abren EN la página (empujan el contenido), sin
   ventana ni fondo: `MenuFila` + `Chevron` de `ui.jsx` (catálogo de campos con
-  "+", visibilidad, opciones de Inscritos, idioma). Compartir evento: `ShareEventModal` con logos; cada red copia
+  "+", opciones de Inscritos, idioma). Compartir evento: `ShareEventModal` con logos; cada red copia
   el enlace y se abre.
+  Excepción en Crear evento (dic 2026): Capacidad y Color del evento flotan
+  junto a su fila en `GlassPopover.jsx` (vidrio, sin mover la página ni ocupar
+  la pantalla); Precio y Visibilidad son interruptores en la propia fila, y el
+  valor del precio se escribe ahí mismo. No volver a ponerles ventana.
+  En Publicación (Builder) visibilidad y gratis/de pago son botones de vidrio
+  gris (`.vidrio-btn`), todos del mismo color; el elegido, con contorno blanco.
+* **Fecha y hora (Crear evento):** `EventDateSheet.jsx`, una hoja con dos mitades
+  (Inicio / Fin) y pastilla que se desliza; "Listo" en el inicio pasa al fin.
+  Nada se elige solo: "Listo" va gris hasta tocar día Y hora, en cada mitad. La
+  página de debajo no se mueve (`useScrollLock`).
+* **Categoría por defecto:** `guessCategory` (`src/lib/categoryGuess.js`) la
+  deduce del nombre y la descripción en Publicación, sin IA. Nunca cambia una
+  elegida a mano, por la IA de la portada o de un evento ya publicado.
+* **Sombreado con el cursor:** todos los campos se aclaran al pasar el ratón
+  (regla global en el bloque hover de `typeform.css`). Fila con icono + campo o
+  interruptor: clase `.ef-fila`; botón con aspecto de campo: `.ef-hover-fill`.
 * **Forma:** tarjetas radio 24, botones 52 px radio 14 (no píldora), campos 56 px
   radio 16. Clases: `.soft-btn-primary` (CTA), `.soft-btn-secondary` (contorno
   blanco), `.soft-btn-ghost` (superficie gris), `.tf-input-line`, `.panel-card`.

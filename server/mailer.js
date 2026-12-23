@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import nodemailer from "nodemailer";
 import QRCode from "qrcode";
 
@@ -36,6 +38,7 @@ const REPLY_TO = EMAIL_FROM || SMTP_USER || undefined;
 // attachments: [{ filename, content: Buffer, cid, contentType }]
 async function deliver({ to, subject, html, text, attachments = [] }) {
   if (!emailEnabled) return;
+  if (LOGO) attachments = [{ filename: "scan-in.png", content: LOGO, cid: LOGO_CID, contentType: "image/png", contentDisposition: "inline" }, ...attachments];
   if (RESEND_API_KEY) {
     const body = {
       from: FROM,
@@ -59,16 +62,26 @@ async function deliver({ to, subject, html, text, attachments = [] }) {
   await transporter.sendMail({ from: FROM, replyTo: REPLY_TO, to, subject, html, text, attachments });
 }
 
-// Logo de la marca en la cabecera. Los clientes de correo no leen SVG ni
-// pueden abrir localhost: siempre el PNG publicado en producción.
+// Logo de la marca en la cabecera. Va DENTRO del correo (cid), como los QR:
+// enlazado, Mail de Apple y otros clientes que no cargan imágenes externas
+// enseñaban un signo de interrogación. El enlace queda solo como reserva por
+// si el archivo no estuviera en el servidor (Vercel incluye server/**).
+const LOGO_CID = "logoscanin";
+const LOGO = (() => {
+  for (const f of [new URL("./assets/scanin-logo.png", import.meta.url), join(process.cwd(), "server/assets/scanin-logo.png")]) {
+    try { return readFileSync(f); } catch { /* se prueba el siguiente */ }
+  }
+  console.warn("Correos: no se encontró server/assets/scanin-logo.png");
+  return null;
+})();
 const PUBLIC_WEB = /^https:\/\//.test(APP_URL) ? APP_URL.replace(/\/+$/, "") : "https://event-form-navy.vercel.app";
-const LOGO_URL = `${PUBLIC_WEB}/brand/scanin-logo.png`;
+const LOGO_SRC = LOGO ? `cid:${LOGO_CID}` : `${PUBLIC_WEB}/brand/scanin-logo.png`;
 
 function emailLayout(content) {
   return `<!DOCTYPE html><html lang="es"><body style="margin:0;padding:0;background:#f5f7fa;font-family:system-ui,sans-serif">
   <div style="max-width:480px;margin:40px auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0">
     <div style="background:#1a2620;padding:24px 40px;text-align:center">
-      <img src="${LOGO_URL}" alt="Scan In" width="150" height="94" style="width:150px;height:94px;display:inline-block;border:0"/>
+      <img src="${LOGO_SRC}" alt="Scan In" width="150" height="94" style="width:150px;height:94px;display:inline-block;border:0"/>
     </div>
     <div style="padding:40px">${content}</div>
   </div></body></html>`;

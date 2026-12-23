@@ -157,6 +157,9 @@ function ico(pngs) {
 writeFileSync(join(BRAND, "scanin-logo.svg"), logo);
 writeFileSync(join(BRAND, "scanin-logo-fondo.svg"), logoFondo);
 png(componer({ W: 960, H: Math.round(960 * BH / BW), ancho: 960, fondo: false }), 960, Math.round(960 * BH / BW), join(BRAND, "scanin-logo.png"));
+// La que viaja incrustada en los correos (se ve a 150 px): pequeña a propósito.
+mkdirSync(join(ROOT, "server/assets"), { recursive: true });
+png(componer({ W: 450, H: Math.round(450 * BH / BW), ancho: 450, fondo: false }), 450, Math.round(450 * BH / BW), join(ROOT, "server/assets/scanin-logo.png"));
 
 // Favicon: esquinas redondeadas; por debajo de 64 px la trama solo ensucia.
 const favicon = (W) => componer({ W, H: W, ancho: W * 0.94, rx: W * 0.22, puntos: W >= 64 ? W / 560 : 0 });

@@ -1,18 +1,18 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import { createPortal } from "react-dom";
+import { useState, useRef, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { coverImgStyle } from "../lib/images.js";
 import LocationSearch from "./LocationSearch.jsx";
+import GlassPopover from "./GlassPopover.jsx";
+import EventDateSheet from "./EventDateSheet.jsx";
 import { SOCIALS, socialUrl } from "../lib/socials.jsx";
 import { uploadImage } from "../lib/upload.js";
 import { dominantColorFromFile, dominantColorFromUrl, eventTint } from "../lib/dominantColor.js";
 import { EVENT_FONTS, DEFAULT_FONT_ID, getEventFont, loadAllEventFonts, loadEventFont, eventFontProps } from "../lib/fonts.js";
-import { resolveLimit, hoursFor, minutesFor, clampToLimit, MINUTE_VALUES } from "../lib/datetime.js";
 import { IconButton, IcoBack, EventTintLayer, Glyph, IcoMove } from "./ui.jsx";
 import AiSuggestPanel from "./AiSuggestPanel.jsx";
 import { useAiSuggestion } from "../lib/useAiSuggestion.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { getLocale, mes, dia } from "../lib/i18n.js";
-import { CalendarioMes, BotonListo } from "../lib/astryx.jsx";
 
 // ── Tokens ──────────────────────────────────────────────────────────────────
 // Superficies sólidas sin borde (sistema TapIn, ver src/lib/ds.jsx).
@@ -48,127 +48,13 @@ function colorDeHsl(h, intensidad) {
   return "#" + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
-// ── Wheel picker internals ───────────────────────────────────────────────────
-// Tres filas (la elegida en el centro): la hoja de fecha y hora tiene que
-// caber en la parte visible del móvil con las barras de Safari puestas.
-const ITEM_H  = 44;
-const VISIBLE = 3;
-const MEDIO   = Math.floor(VISIBLE / 2);
-// Se desvanecen los bordes de la rueda (vale sobre cualquier fondo).
-const MASCARA_RUEDA = "linear-gradient(to bottom, rgba(0,0,0,0.3), #000 38%, #000 62%, rgba(0,0,0,0.3))";
-
-const MAX_YEAR = 2080;
-const pad2 = (n) => String(n).padStart(2, "0");
-function addOneHour(t) {
-  const [h, m] = String(t || "").split(":").map(Number);
-  if (Number.isNaN(h)) return t;
-  if (h >= 23) return "23:59";
-  return `${pad2(h + 1)}:${pad2(m || 0)}`;
-}
-
-
-function WheelCol({ items, selectedKey, getKey, getLabel, onChange, flex }) {
-  const ref   = useRef(null);
-  const timer = useRef(null);
-  const [live, setLive] = useState(() => Math.max(0, items.findIndex(i => getKey(i) === selectedKey)));
-
-  useEffect(() => {
-    const idx = items.findIndex(i => getKey(i) === selectedKey);
-    if (idx >= 0 && ref.current) { ref.current.scrollTop = idx * ITEM_H; setLive(idx); }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const onScroll = useCallback(() => {
-    if (!ref.current) return;
-    const idx = Math.max(0, Math.min(Math.round(ref.current.scrollTop / ITEM_H), items.length - 1));
-    setLive(idx);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => onChange(getKey(items[idx])), 180);
-  }, [items, onChange, getKey]);
-
-  return (
-    <div style={{ flex: flex || 1, position: "relative", height: ITEM_H * VISIBLE, overflow: "hidden" }}>
-      <div style={{ position: "absolute", left: 4, right: 4, top: ITEM_H * MEDIO, height: ITEM_H, background: "rgba(255,255,255,0.1)", borderRadius: 12, pointerEvents: "none" }} />
-      <div ref={ref} onScroll={onScroll} className="ce-wheel"
-        style={{ position: "relative", height: "100%", overflowY: "scroll", scrollSnapType: "y mandatory", scrollbarWidth: "none", msOverflowStyle: "none", overscrollBehavior: "contain", WebkitMaskImage: MASCARA_RUEDA, maskImage: MASCARA_RUEDA }}>
-        <div style={{ height: ITEM_H * MEDIO }} />
-        {items.map((item, i) => (
-          <div key={getKey(item)} style={{ height: ITEM_H, scrollSnapAlign: "center", display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: i === live ? 18 : 15, fontWeight: i === live ? 700 : 500, fontVariantNumeric: "tabular-nums",
-            color: i === live ? "#fff" : "rgba(255,255,255,0.4)", userSelect: "none", transition: "color 0.1s" }}>
-            {getLabel(item)}
-          </div>
-        ))}
-        <div style={{ height: ITEM_H * MEDIO }} />
-      </div>
-    </div>
-  );
-}
-
-// Fecha en un calendario de mes (Astryx Calendar) y hora en dos ruedas, dentro
-// de la hoja de fecha (ver `.dtp-hoja` en typeform.css). El cuerpo se desplaza
-// si no cabe; "Listo" va fuera de él para que siempre esté a la vista.
-function WheelPanel({ date, time, minDate, minTime, onChange, onClose }) {
-  // La cota no es solo el día: si el día elegido es hoy, la hora tampoco puede
-  // ser anterior a la actual. Antes solo se acotaba la fecha y se podía crear
-  // un evento hoy a una hora ya pasada.
-  const limit = resolveLimit({ minDate, minTime });
-
-  // Selección normalizada a la cota, de una sola vez.
-  const bruto = { date: date || limit.date, time: time || (limit.date === date || !date ? limit.time : "08:00") };
-  const cur = clampToLimit(bruto, limit);
-  const curDate = cur.date;
-
-  const hour   = parseInt(cur.time.split(":")[0], 10);
-  const minRaw = parseInt(cur.time.split(":")[1], 10);
-  const minute = MINUTE_VALUES.reduce((a, b) => Math.abs(b - minRaw) < Math.abs(a - minRaw) ? b : a);
-  const curTime = `${pad2(hour)}:${pad2(minute)}`;
-
-  // Horas y minutos que siguen siendo elegibles para el día seleccionado.
-  const HOURS = hoursFor(curDate, limit);
-  const MINUTES = minutesFor(curDate, hour, limit);
-
-  // Auto-select the default date (today / min) on open so "hoy" needs no scrolling.
-  useEffect(() => {
-    if (!date) onChange({ date: curDate, time: curTime });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  return (
-    <>
-      {/* Al cambiar de día la hora se conserva; clampToLimit la sube si el
-          día elegido es hoy y esa hora ya pasó. */}
-      <div className="dtp-hoja-cuerpo">
-        <div className="dtp-calendar">
-          <CalendarioMes
-            value={curDate}
-            focusDate={curDate}
-            min={limit.date}
-            max={`${MAX_YEAR}-12-31`}
-            onChange={(d) => onChange(clampToLimit({ date: d, time: curTime }, limit))}
-          />
-        </div>
-        <div className="dtp-hora">
-          <WheelCol key="h" flex={1} items={HOURS} selectedKey={hour} getKey={i => i.value} getLabel={i => i.label}
-            onChange={h => onChange(clampToLimit({ date: curDate, time: `${pad2(h)}:${pad2(minute)}` }, limit))} />
-          <span className="dtp-hora-sep" aria-hidden="true">:</span>
-          <WheelCol key="mi" flex={1} items={MINUTES} selectedKey={minute} getKey={i => i.value} getLabel={i => i.label}
-            onChange={m => onChange(clampToLimit({ date: curDate, time: `${pad2(hour)}:${pad2(m)}` }, limit))} />
-        </div>
-      </div>
-      <div className="dtp-hoja-pie">
-        <BotonListo onClick={onClose} />
-      </div>
-    </>
-  );
-}
-
 // ── Toggle ───────────────────────────────────────────────────────────────────
-function Toggle({ value, onChange }) {
+function Toggle({ value, onChange, label }) {
   return (
-    <div onClick={() => onChange(!value)} style={{ width: 51, height: 30, borderRadius: 15, flexShrink: 0, background: value ? "#34d399" : "rgba(255,255,255,0.18)", position: "relative", cursor: "pointer", transition: "background 0.22s" }}>
-      <div style={{ position: "absolute", top: 3, left: value ? 24 : 3, width: 24, height: 24, borderRadius: 14, background: "#fff", transition: "left 0.22s", boxShadow: "0 2px 6px rgba(0,0,0,0.35)" }} />
-    </div>
+    <button type="button" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}
+      style={{ width: 51, height: 30, borderRadius: 15, flexShrink: 0, padding: 0, border: "none", background: value ? "#34d399" : "rgba(255,255,255,0.18)", position: "relative", cursor: "pointer", transition: "background 0.22s" }}>
+      <span style={{ position: "absolute", top: 3, left: value ? 24 : 3, width: 24, height: 24, borderRadius: 14, background: "#fff", transition: "left 0.22s", boxShadow: "0 2px 6px rgba(0,0,0,0.35)" }} />
+    </button>
   );
 }
 
@@ -201,24 +87,17 @@ const I = {
 
 // ── MAIN COMPONENT ───────────────────────────────────────────────────────────
 export default function CreateEventForm({ draft, setDraft, onDone, onCancel, user, avatarUrl, isEditing, onHome, inApp = false }) {
-  const today = new Date().toISOString().split("T")[0];
-
-  const [startPicker, setStartPicker] = useState(false);
-  const [endPicker,   setEndPicker]   = useState(false);
-  useEffect(() => {
-    if (!startPicker && !endPicker) return;
-    const onKey = (e) => { if (e.key === "Escape") { setStartPicker(false); setEndPicker(false); } };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [startPicker, endPicker]);
+  // Hoja de fecha y hora: null (cerrada) o la mitad que se edita.
+  const [parteFecha, setParteFecha] = useState(null); // "inicio" | "fin"
   // Adelanta la descarga del calendario (Astryx va en su propio trozo) para
   // que al abrir la fecha ya esté listo.
   useEffect(() => { import("./AstryxPiezas.jsx"); }, []);
   const [showLocModal,setShowLocModal]= useState(false);
   const [showDesc,    setShowDesc]    = useState(false);
-  const [showPrice,   setShowPrice]   = useState(false);
+  // Interruptor de "de pago" recién activado, aún sin valor escrito (sin
+  // precio, `isPaid` sigue en falso para no publicar un evento de pago a $0).
+  const [pagoSinValor, setPagoSinValor] = useState(false);
   const [showCap,     setShowCap]     = useState(false);
-  const [visSheet,    setVisSheet]    = useState(false);
   const [fontMenu,    setFontMenu]    = useState(false);
   const [showColor,   setShowColor]   = useState(false);
   // Color que da la portada actual. Se guarda aparte del elegido para poder
@@ -237,6 +116,10 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   const imgRef   = useRef(null);
   const capRef   = useRef(null);
   const priceRef = useRef(null);
+  const capBtnRef = useRef(null);
+  const descRef = useRef(null);
+  const colorBtnRef = useRef(null);
+  const ultimoPrecio = useRef("");
 
   const up = (k, v) => setDraft(p => ({ ...p, [k]: v }));
 
@@ -244,20 +127,6 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   // aprende del historial de cada organizador). Ver AiSuggestPanel.jsx.
   const token = useAuth()?.token;
   const ai = useAiSuggestion(token, setDraft);
-
-  // "Listo" en el inicio abre enseguida el fin, ya colocado en un valor válido
-  // (una hora después del inicio si no había fin o quedaba antes): así basta
-  // con pulsar "Listo" otra vez para aceptarlo.
-  const pasarAFin = () => {
-    setDraft(p => {
-      if (!p.startDate || !p.startTime) return p;
-      const endDate = !p.endDate || p.endDate < p.startDate ? p.startDate : p.endDate;
-      const endTime = !p.endTime || (endDate === p.startDate && p.endTime <= p.startTime) ? addOneHour(p.startTime) : p.endTime;
-      return { ...p, endDate, endTime };
-    });
-    setStartPicker(false);
-    setEndPicker(true);
-  };
 
   const startLabel = fmtDateTime(draft.startDate, draft.startTime);
   const endLabel   = draft.endDate
@@ -273,8 +142,10 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   // usaba solo `priceType`, y un precio puesto aquí se publicaba como gratis.
   // Se mantienen los dos en sincronía.
   const priceVal  = (draft.priceType === "paid" || draft.isPaid) && Number(draft.price) > 0 ? Number(draft.price) : 0;
-  const priceLabel = priceVal > 0 ? `$${priceVal.toLocaleString(getLocale())} COP` : "Gratis";
-  const visLabel  = draft.visibility === "private" ? "Privado" : "Público";
+  const dePago    = Boolean(draft.isPaid) || priceVal > 0 || (pagoSinValor && draft.priceType === "paid");
+  const esPublico = (draft.visibility || "public") === "public";
+  // "Solo enlace" se elige en Publicación; aquí se respeta y se muestra.
+  const visLabel  = esPublico ? "Público" : draft.visibility === "unlisted" ? "Solo enlace" : "Privado";
   const fuente    = getEventFont(draft.fontId || DEFAULT_FONT_ID);
   const tinte     = eventTint(draft.themeColor);
   const initials  = (user?.name || "?").split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
@@ -294,9 +165,43 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   // saldrían en Inter, que es justo lo que no sirve para elegir).
   useEffect(() => { loadEventFont(draft.fontId || DEFAULT_FONT_ID); }, [draft.fontId]);
 
-  // Focus capacity input when opened
-  useEffect(() => { if (showCap) capRef.current?.focus(); }, [showCap]);
-  useEffect(() => { if (showPrice) priceRef.current?.focus(); }, [showPrice]);
+  // Descripción: igual, se abre sin mover la página (con autoFocus el teclado
+  // la desplazaba al pulsar "Agregar descripción").
+  useEffect(() => { if (showDesc && !tactil) descRef.current?.focus({ preventScroll: true }); }, [showDesc, tactil]);
+  // Con ratón se escribe directo; en táctil no se enfoca solo, porque el
+  // teclado desplazaría la página (hay valores para tocar).
+  useEffect(() => { if (showCap && !tactil) capRef.current?.focus({ preventScroll: true }); }, [showCap, tactil]);
+
+  // Precio: el interruptor pasa de gratis a de pago y el valor se escribe en la
+  // misma fila. Al apagarlo se recuerda el valor por si se vuelve a encender.
+  function cambiarPago(on) {
+    if (!on) {
+      ultimoPrecio.current = priceVal > 0 ? String(priceVal) : "";
+      setPagoSinValor(false);
+      setDraft(p => ({ ...p, priceType: "free", price: "", isPaid: false }));
+      return;
+    }
+    // flushSync: el campo ya existe al enfocarlo dentro del propio toque (el
+    // iPhone solo abre el teclado así).
+    flushSync(() => {
+      setPagoSinValor(true);
+      setDraft(p => ({ ...p, priceType: "paid", price: ultimoPrecio.current, isPaid: Number(ultimoPrecio.current) > 0 }));
+    });
+    priceRef.current?.focus();
+  }
+  function escribirPrecio(e) {
+    const el = e.target;
+    const cifrasDespues = el.value.slice(el.selectionStart).replace(/\D/g, "").length;
+    const v = el.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9);
+    flushSync(() => {
+      setPagoSinValor(true);
+      setDraft(p => ({ ...p, price: v, priceType: "paid", isPaid: Number(v) > 0 }));
+    });
+    // Al poner los puntos de miles, el cursor se queda junto a la misma cifra.
+    let i = el.value.length;
+    for (let n = 0; i > 0 && n < cifrasDespues; i--) if (/\d/.test(el.value[i - 1])) n++;
+    el.setSelectionRange(i, i);
+  }
 
   // ── Gestos de la portada ──────────────────────────────────────────────────
   const coverBoxRef = useRef(null);
@@ -452,6 +357,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
     if (!draft.title?.trim()) { setErr("Ingresa el nombre del evento."); return; }
     if (!draft.startDate)     { setErr("Selecciona la fecha de inicio."); return; }
     if (!draft.startTime)     { setErr("Selecciona la hora de inicio."); return; }
+    // De pago pero sin valor: se publicaría como gratis sin avisar.
+    if (dePago && !priceVal) { setErr("Escribe el precio de la entrada o desactívalo si es gratis."); return; }
     // La fecha/hora de fin no puede ser anterior ni igual a la de inicio.
     if (draft.endDate) {
       if (draft.endDate < draft.startDate) { setErr("La fecha de fin no puede ser anterior a la de inicio."); return; }
@@ -460,7 +367,9 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
       }
     }
     setErr("");
-    onDone({ ...draft, capacity: draft.capacityNum ? String(draft.capacityNum) : "" });
+    // Sin día de fin, el evento termina el mismo día y sin hora de cierre.
+    const fin = draft.endDate ? {} : { endDate: draft.startDate, endTime: "" };
+    onDone({ ...draft, ...fin, capacity: draft.capacityNum ? String(draft.capacityNum) : "" });
   }
 
   const cardStyle = { background: CARD, border: BORDER, borderRadius: RADIUS, overflow: "hidden", marginBottom: 12 };
@@ -469,7 +378,6 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   return (
     <>
       <style>{`
-        .ce-wheel::-webkit-scrollbar { display: none; }
         .ce-hue { flex: 1; -webkit-appearance: none; appearance: none; height: 14px; border-radius: 999px; outline: none;
           background: linear-gradient(90deg,#f00,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00); }
         .ce-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid rgba(0,0,0,0.25); box-shadow: 0 1px 6px rgba(0,0,0,0.4); cursor: pointer; }
@@ -593,7 +501,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               abre FLOTANDO por encima de la pantalla —no empujando el resto
               hacia abajo—, para que el campo no se mueva de sitio mientras se
               prueba una letra y otra. */}
-          <div style={{ ...cardStyle, overflow: "visible", position: "relative", display: "flex", alignItems: "center", gap: 8, padding: "6px 8px 6px 16px" }}>
+          <div className="ef-fila" style={{ ...cardStyle, overflow: "visible", position: "relative", display: "flex", alignItems: "center", gap: 8, padding: "6px 8px 6px 16px" }}>
             <div {...eventFontProps(draft.fontId, { extraStyle: { flex: 1, minWidth: 0 } })}>
               {/* Sin autorrelleno: Safari tomaba "Nombre del evento" por el
                   nombre de la persona y escribía el suyo (en amarillo). */}
@@ -696,7 +604,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
           {/* ── Date card ── */}
           <div style={cardStyle}>
             {/* Inicio */}
-            <button type="button" className="ef-hover-fill" onClick={() => { setStartPicker(v => !v); setEndPicker(false); }}
+            <button type="button" className="ef-hover-fill" onClick={() => setParteFecha("inicio")}
               style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", ...rowDivider, textAlign: "left" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px" }}>
                 <div style={{ width: 18, flexShrink: 0, display: "flex", justifyContent: "center" }}>
@@ -707,7 +615,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               </div>
             </button>
             {/* Fin */}
-            <button type="button" className="ef-hover-fill" onClick={() => { setEndPicker(v => !v); setStartPicker(false); }}
+            <button type="button" className="ef-hover-fill" onClick={() => setParteFecha(draft.startDate && draft.startTime ? "fin" : "inicio")}
               style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", textAlign: "left" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px" }}>
                 <div style={{ width: 18, flexShrink: 0, display: "flex", justifyContent: "center" }}>
@@ -722,39 +630,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
           {/* ── Fecha y hora: hoja que sube desde abajo (centrada en ordenador) ──
               En un portal a <body>: dentro del formulario quedaba por debajo
               del encabezado (que tapaba el título) y no cabía en el iPhone. */}
-          {(startPicker || endPicker) && createPortal(
-            <div className="dtp-hoja-fondo" onClick={() => { setStartPicker(false); setEndPicker(false); }}>
-              <div className="dtp-hoja" role="dialog" aria-modal="true" aria-labelledby="dtp-hoja-titulo" onClick={e => e.stopPropagation()}>
-                <p id="dtp-hoja-titulo" className="dtp-hoja-titulo">
-                  {startPicker ? "Fecha de inicio" : "Fecha de fin"}
-                </p>
-                {startPicker && (
-                  <WheelPanel date={draft.startDate} time={draft.startTime} minDate={today}
-                    onChange={({ date, time }) => setDraft(p => {
-                      const endDate = p.endDate || date;
-                      let endTime = p.endTime;
-                      // Si el fin queda el mismo día y su hora ya no es posterior, ajústala.
-                      if (endDate === date && endTime && time && endTime <= time) endTime = addOneHour(time);
-                      return { ...p, startDate: date, startTime: time, date, endDate, endTime };
-                    })}
-                    onClose={pasarAFin} />
-                )}
-                {endPicker && (
-                  // El fin tampoco puede ser anterior al inicio el mismo día.
-                  // `key`: si la rueda de inicio aún se estaba asentando al pulsar
-                  // "Listo", el fin se vuelve a colocar con la hora definitiva.
-                  <WheelPanel key={`${draft.startDate} ${draft.startTime}`} date={draft.endDate} time={draft.endTime} minDate={draft.startDate || today} minTime={draft.startTime}
-                    onChange={({ date, time }) => setDraft(p => {
-                      // No permitir hora de fin igual o anterior a la de inicio el mismo día.
-                      let endTime = time;
-                      if (date === p.startDate && p.startTime && time && time <= p.startTime) endTime = addOneHour(p.startTime);
-                      return { ...p, endDate: date, endTime };
-                    })}
-                    onClose={() => setEndPicker(false)} />
-                )}
-              </div>
-            </div>,
-            document.body
+          {parteFecha && (
+            <EventDateSheet draft={draft} setDraft={setDraft} parte={parteFecha} setParte={setParteFecha} onClose={() => setParteFecha(null)} />
           )}
 
           {/* ── Location ── */}
@@ -775,7 +652,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             </button>
 
             {/* Virtual event toggle */}
-            <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px", ...(draft.isVirtual ? rowDivider : {}) }}>
+            <div className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px", ...(draft.isVirtual ? rowDivider : {}) }}>
               <span style={{ color: SUB }}><I.Video /></span>
               <span style={{ flex: 1, fontSize: 15, color: TEXT }}>Evento virtual</span>
               <Toggle value={Boolean(draft.isVirtual)} onChange={v => up("isVirtual", v)} />
@@ -819,7 +696,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                   value={draft.eventDescription || ""}
                   onChange={e => up("eventDescription", e.target.value)}
                   placeholder="Describe tu evento: qué pasará, para quién es, qué traer…"
-                  rows={5} autoFocus
+                  rows={5} ref={descRef}
                   style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.10)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: "14px 16px", fontSize: 16, color: TEXT, resize: "vertical", outline: "none", caretColor: ACCENT, lineHeight: 1.5, fontFamily: "inherit" }}
                 />
               </div>
@@ -831,7 +708,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               nombre va a la izquierda y los logos de sus redes a la derecha. ── */}
           <p style={{ fontSize: 13, fontWeight: 600, color: SUB, marginBottom: 8, paddingLeft: 4 }}>Organizador</p>
           <div style={cardStyle}>
-            <label style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 18px", ...rowDivider }}>
+            <label className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 18px", ...rowDivider }}>
               <span style={{ color: SUB }}><I.Capacity /></span>
               <input type="text" value={draft.organizerName || ""} maxLength={60}
                 onChange={e => up("organizerName", e.target.value)}
@@ -843,7 +720,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               const valor = draft.socials?.[red.key] || "";
               const invalido = valor.trim() && !socialUrl(red.key, valor);
               return (
-                <label key={red.key} style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 18px", ...(i < SOCIALS.length - 1 ? rowDivider : {}) }}>
+                <label key={red.key} className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 18px", ...(i < SOCIALS.length - 1 ? rowDivider : {}) }}>
                   <span style={{ color: valor && !invalido ? TEXT : SUB, display: "flex" }} title={red.label}>{red.icon(20)}</span>
                   <input type="text" value={valor} maxLength={200} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                     onChange={e => setDraft(p => ({ ...p, socials: { ...(p.socials || {}), [red.key]: e.target.value } }))}
@@ -859,14 +736,14 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
           <p style={{ fontSize: 13, fontWeight: 600, color: SUB, marginBottom: 8, paddingLeft: 4 }}>Entradas</p>
           <div style={cardStyle}>
             {/* Require approval */}
-            <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px", ...rowDivider }}>
+            <div className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px", ...rowDivider }}>
               <span style={{ color: SUB }}><I.Lock /></span>
               <span style={{ flex: 1, fontSize: 15, color: TEXT }}>Requerir aprobación</span>
               <Toggle value={Boolean(draft.requireApproval)} onChange={v => up("requireApproval", v)} />
             </div>
 
             {/* Entradas por persona */}
-            <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px", ...rowDivider }}>
+            <div className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px", ...rowDivider }}>
               <span style={{ color: SUB, display: "flex" }}>
                 <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/></svg>
               </span>
@@ -897,7 +774,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
 
             {/* Sold out — solo al editar */}
             {isEditing && (
-              <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px", ...rowDivider }}>
+              <div className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px", ...rowDivider }}>
                 <span style={{ color: SUB, display: "flex" }}>
                   <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>
                 </span>
@@ -906,46 +783,40 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               </div>
             )}
 
-            {/* Price */}
-            <button type="button" className="ef-hover-fill"
-              onClick={() => { if (draft.priceType !== "paid") up("priceType", "paid"); setShowPrice(true); }}
-              style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", textAlign: "left" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px" }}>
-                <span style={{ color: SUB }}><I.Dollar /></span>
-                <span style={{ flex: 1, fontSize: 15, color: TEXT, textAlign: "left" }}>Precio</span>
-                <span style={{ fontSize: 15, color: priceVal > 0 ? ACCENT : SUB, fontWeight: priceVal > 0 ? 600 : 400, display: "flex", alignItems: "center", gap: 4 }}>
-                  {priceLabel} <I.ChevronRight />
-                </span>
-              </div>
-            </button>
+            {/* Precio: gratis / de pago con el interruptor, valor en la misma
+                fila. Alto fijo para que nada se mueva al cambiar. */}
+            <div className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 12, height: 60, boxSizing: "border-box", padding: "0 18px" }}>
+              <span style={{ color: SUB, display: "flex", marginRight: 2 }}><I.Dollar /></span>
+              <span style={{ flex: 1, fontSize: 15, color: TEXT }}>Precio</span>
+              {dePago ? (
+                <label className="ce-precio">
+                  <span aria-hidden="true">$</span>
+                  <input ref={priceRef} type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off"
+                    placeholder="0" aria-label="Precio de entrada"
+                    value={draft.price ? Number(draft.price).toLocaleString(getLocale()) : ""}
+                    onChange={escribirPrecio}
+                    onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
+                </label>
+              ) : (
+                <span style={{ fontSize: 15, color: SUB }}>Gratis</span>
+              )}
+              <Toggle label="Entrada de pago" value={dePago} onChange={cambiarPago} />
+            </div>
           </div>
 
           {/* ── Opciones ── */}
           <p style={{ fontSize: 13, fontWeight: 600, color: SUB, marginBottom: 8, paddingLeft: 4 }}>Opciones</p>
           <div style={cardStyle}>
-            {/* Visibility */}
-            <button type="button" className="ef-hover-fill" onClick={() => setVisSheet(v => !v)}
-              style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", ...rowDivider, textAlign: "left" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px" }}>
-                <span style={{ color: SUB }}><I.Globe /></span>
-                <span style={{ flex: 1, fontSize: 15, color: TEXT, textAlign: "left" }}>Visibilidad</span>
-                <span style={{ fontSize: 15, color: SUB, display: "flex", alignItems: "center", gap: 4 }}>{visLabel} <I.ChevronsUD /></span>
-              </div>
-            </button>
-            {visSheet && (
-              <div style={{ padding: "8px 16px 12px" }}>
-                {[{ v: "public", l: "Público" }, { v: "private", l: "Privado" }].map(opt => (
-                  <button key={opt.v} type="button" className="ef-hover-fill"
-                    onClick={() => { up("visibility", opt.v); setVisSheet(false); }}
-                    style={{ width: "100%", padding: "12px 14px", marginBottom: 6, background: (draft.visibility || "public") === opt.v ? "rgba(52,211,153,0.2)" : "rgba(255,255,255,0.04)", border: (draft.visibility || "public") === opt.v ? "1px solid rgba(52,211,153,0.4)" : BORDER, borderRadius: 14, color: TEXT, fontSize: 15, cursor: "pointer", textAlign: "left" }}>
-                    {opt.l}
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* Visibilidad: encendido = público */}
+            <div className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 12, height: 60, boxSizing: "border-box", padding: "0 18px", ...rowDivider }}>
+              <span style={{ color: SUB, display: "flex", marginRight: 2 }}>{esPublico ? <I.Globe /> : <I.Lock />}</span>
+              <span style={{ flex: 1, fontSize: 15, color: TEXT }}>Visibilidad</span>
+              <span style={{ fontSize: 15, color: SUB }}>{visLabel}</span>
+              <Toggle label="Evento público" value={esPublico} onChange={v => up("visibility", v ? "public" : "private")} />
+            </div>
 
             {/* Capacity */}
-            <button type="button" className="ef-hover-fill" onClick={() => setShowCap(true)}
+            <button type="button" className="ef-hover-fill" ref={capBtnRef} aria-expanded={showCap} onClick={() => setShowCap(true)}
               style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", ...rowDivider, textAlign: "left" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px" }}>
                 <span style={{ color: SUB }}><I.Capacity /></span>
@@ -959,7 +830,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             {/* Color del evento. Lo pone la portada solo, pero se puede
                 cambiar: hay portadas cuyo color dominante no es el que el
                 organizador quiere para su evento. */}
-            <button type="button" className="ef-hover-fill" onClick={() => setShowColor(true)}
+            <button type="button" className="ef-hover-fill" ref={colorBtnRef} aria-expanded={showColor} onClick={() => setShowColor(true)}
               style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", textAlign: "left" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px" }}>
                 <span style={{ color: SUB, display: "flex" }}>
@@ -981,7 +852,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                   border: `1px ${tinte ? "solid" : "dashed"} rgba(255,255,255,0.35)`,
                   boxShadow: tinte ? `0 0 0 4px ${tinte.soft}` : "none",
                 }} />
-                <span style={{ color: SUB, flexShrink: 0 }}><I.ChevronRight /></span>
+                <span style={{ color: SUB, flexShrink: 0, display: "flex" }}><I.ChevronsUD /></span>
               </div>
             </button>
           </div>
@@ -1002,110 +873,51 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
         </div>
       </div>
 
-      {/* ── Price bottom sheet ── */}
-      {showPrice && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(0,0,0,0.55)" }} onClick={() => setShowPrice(false)}>
-          <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, maxWidth: 540, margin: "0 auto", background: "var(--tf-sheet)", borderRadius: "24px 24px 0 0", padding: "28px 20px 44px", backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)", border: "1px solid rgba(255,255,255,0.11)", borderBottom: "none" }}
-            onClick={e => e.stopPropagation()}>
-            <div style={{ width: 36, height: 4, background: "rgba(255,255,255,0.18)", borderRadius: 2, margin: "0 auto 24px" }} />
-            <p style={{ fontSize: 17, fontWeight: 700, color: TEXT, margin: "0 0 6px" }}>Precio de entrada</p>
-            <p style={{ fontSize: 13, color: SUB, margin: "0 0 16px" }}>Ingresa el valor en pesos colombianos (COP)</p>
-            <input
-              ref={priceRef}
-              autoFocus
-              type="number" inputMode="numeric" placeholder="Ej. 50000"
-              value={draft.price || ""}
-              onChange={e => { const v = e.target.value; setDraft(p => ({ ...p, price: v, priceType: "paid", isPaid: Number(v) > 0 })); }}
-              style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.12)", border: BORDER, borderRadius: 18, padding: "16px 18px", fontSize: 22, color: TEXT, outline: "none", caretColor: ACCENT, fontFamily: "inherit", marginBottom: 16 }}
-            />
-            <div style={{ display: "flex", gap: 10 }}>
-              <button type="button" className="ef-hover-fill"
-                onClick={() => { setDraft(p => ({ ...p, priceType: "free", price: "", isPaid: false })); setShowPrice(false); }}
-                style={{ flex: 1, padding: "14px 0", background: "rgba(255,255,255,0.12)", border: BORDER, borderRadius: 18, color: SUB, fontSize: 14, cursor: "pointer", fontWeight: 600 }}>
-                Gratis
-              </button>
-              <button type="button" className="ef-hover-fill"
-                onClick={() => setShowPrice(false)}
-                style={{ flex: 2, padding: "14px 0", background: "rgba(52,211,153,0.25)", border: "1px solid rgba(52,211,153,0.4)", borderRadius: 18, color: TEXT, fontSize: 14, cursor: "pointer", fontWeight: 700 }}>
-                Confirmar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Capacity bottom sheet ── */}
+      {/* ── Capacidad: ventana flotante junto a su fila ── */}
       {showCap && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(0,0,0,0.55)" }} onClick={() => setShowCap(false)}>
-          <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, maxWidth: 540, margin: "0 auto", background: "var(--tf-sheet)", borderRadius: "24px 24px 0 0", padding: "28px 20px 44px", backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)", border: "1px solid rgba(255,255,255,0.11)", borderBottom: "none" }}
-            onClick={e => e.stopPropagation()}>
-            <div style={{ width: 36, height: 4, background: "rgba(255,255,255,0.18)", borderRadius: 2, margin: "0 auto 24px" }} />
-            <p style={{ fontSize: 17, fontWeight: 700, color: TEXT, margin: "0 0 6px" }}>Capacidad del evento</p>
-            <p style={{ fontSize: 13, color: SUB, margin: "0 0 16px" }}>Número máximo de asistentes (0 = ilimitada)</p>
-            <input
-              ref={capRef}
-              autoFocus
-              type="number" inputMode="numeric" min="0" max="1000" placeholder="Ilimitada"
-              value={draft.capacityNum || ""}
-              onChange={e => {
-                const v = e.target.value;
-                if (v === "" || (Number(v) >= 0 && Number(v) <= 1000)) up("capacityNum", v);
-              }}
-              style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.12)", border: BORDER, borderRadius: 18, padding: "16px 18px", fontSize: 22, color: TEXT, outline: "none", caretColor: ACCENT, fontFamily: "inherit", marginBottom: 16 }}
-            />
-            <div style={{ display: "flex", gap: 10 }}>
-              <button type="button" className="ef-hover-fill"
-                onClick={() => { up("capacityNum", ""); setShowCap(false); }}
-                style={{ flex: 1, padding: "14px 0", background: "rgba(255,255,255,0.12)", border: BORDER, borderRadius: 18, color: SUB, fontSize: 14, cursor: "pointer", fontWeight: 600 }}>
-                Ilimitada
-              </button>
-              <button type="button" className="ef-hover-fill"
-                onClick={() => setShowCap(false)}
-                style={{ flex: 2, padding: "14px 0", background: "rgba(52,211,153,0.25)", border: "1px solid rgba(52,211,153,0.4)", borderRadius: 18, color: TEXT, fontSize: 14, cursor: "pointer", fontWeight: 700 }}>
-                Confirmar
-              </button>
-            </div>
+        <GlassPopover anchorRef={capBtnRef} titulo="Capacidad del evento" onClose={() => setShowCap(false)}>
+          <input
+            ref={capRef} className="glass-pop-campo"
+            type="number" inputMode="numeric" min="0" max="1000" placeholder="Ilimitada"
+            aria-label="Número máximo de asistentes"
+            value={draft.capacityNum || ""}
+            onChange={e => {
+              const v = e.target.value;
+              if (v === "" || (Number(v) >= 0 && Number(v) <= 1000)) up("capacityNum", v);
+            }}
+            onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); setShowCap(false); } }}
+          />
+          <div className="glass-pop-ops">
+            {[50, 100, 200, 500].map(n => (
+              <button key={n} type="button" aria-pressed={Number(capVal) === n} onClick={() => up("capacityNum", String(n))}>{n}</button>
+            ))}
+            <button type="button" style={{ flexGrow: 2.2 }} aria-pressed={!(Number(capVal) > 0)} onClick={() => up("capacityNum", "")}>Ilimitada</button>
           </div>
-        </div>
+        </GlassPopover>
       )}
 
       {/* ── Color del evento ── */}
       {showColor && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(0,0,0,0.55)" }} onClick={() => setShowColor(false)}>
-          <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, maxWidth: 540, margin: "0 auto", background: "var(--tf-sheet)", borderRadius: "24px 24px 0 0", padding: "28px 20px 44px", backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)", border: "1px solid rgba(255,255,255,0.11)", borderBottom: "none" }}
-            onClick={e => e.stopPropagation()}>
-            <div style={{ width: 36, height: 4, background: "rgba(255,255,255,0.18)", borderRadius: 2, margin: "0 auto 24px" }} />
-            <p style={{ fontSize: 17, fontWeight: 700, color: TEXT, margin: "0 0 6px" }}>Color del evento</p>
-            <p style={{ fontSize: 13, color: SUB, margin: "0 0 18px", lineHeight: 1.45 }}>
-              Tiñe el fondo de la página del evento, la inscripción y la entrada.
-              Lo pone tu portada, pero puedes cambiarlo.
-            </p>
-
+        <GlassPopover anchorRef={colorBtnRef} titulo="Color del evento" onClose={() => setShowColor(false)}>
             {/* El de la portada, primero: es el que la app propone sola. */}
             {colorPortada && (
               <button type="button" className="ef-hover-fill"
                 onClick={() => setDraft(p => ({ ...p, themeColor: colorPortada, themeColorManual: false }))}
                 style={{
                   width: "100%", display: "flex", alignItems: "center", gap: 12,
-                  padding: "12px 14px", marginBottom: 14, borderRadius: 16, cursor: "pointer", textAlign: "left",
-                  background: !draft.themeColorManual && draft.themeColor ? "rgba(52,211,153,0.18)" : "rgba(255,255,255,0.05)",
-                  border: !draft.themeColorManual && draft.themeColor ? "1px solid rgba(52,211,153,0.45)" : BORDER,
+                  padding: "8px 12px", marginBottom: 12, borderRadius: 14, cursor: "pointer", textAlign: "left",
+                  background: !draft.themeColorManual && draft.themeColor ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.08)",
+                  border: "none",
                 }}>
                 <span style={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, background: colorPortada, border: "1px solid rgba(255,255,255,0.25)" }} />
                 <span style={{ flex: 1, fontSize: 14.5, color: TEXT, fontWeight: 600 }}>
                   El de tu portada
-                  <span style={{ display: "block", fontSize: 12, color: SUB, fontWeight: 400, marginTop: 2 }}>
-                    El color que más ocupa la imagen
-                  </span>
                 </span>
-                {!draft.themeColorManual && draft.themeColor && <span style={{ color: ACCENT }}><I.Check /></span>}
+                {!draft.themeColorManual && draft.themeColor && <span style={{ color: TEXT, display: "flex" }}><I.Check /></span>}
               </button>
             )}
 
-            <p style={{ fontSize: 12, fontWeight: 700, color: SUB, margin: "0 0 10px", letterSpacing: "0.04em", textTransform: "uppercase" }}>
-              O elige otro
-            </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 40px)", justifyContent: "space-between", rowGap: 12 }}>
               {COLORES.map(c => {
                 const activo = draft.themeColorManual && draft.themeColor?.toLowerCase() === c;
                 return (
@@ -1141,10 +953,19 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                   </button>
                 );
               })()}
+              <button type="button" title="Sin color" aria-label="Sin color" aria-pressed={!draft.themeColor}
+                onClick={() => setDraft(p => ({ ...p, themeColor: null, themeColorManual: true }))}
+                style={{
+                  width: 40, height: 40, borderRadius: "50%", cursor: "pointer", padding: 0, color: "rgba(229,238,255,0.8)",
+                  background: "rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "center",
+                  border: !draft.themeColor ? "2px solid #ffffff" : "1px solid rgba(255,255,255,0.2)",
+                }}>
+                <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M5 19 19 5" /></svg>
+              </button>
             </div>
 
             {colorLibre && (
-              <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 16, padding: "14px 14px 12px", marginBottom: 16 }}>
+              <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 14, padding: 12, marginTop: 14 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
                   <span style={{ width: 36, height: 36, borderRadius: "50%", background: colorDeHsl(tonoLibre, intensidadLibre), flexShrink: 0, border: "2px solid rgba(255,255,255,0.85)" }} />
                   <input type="range" className="ce-hue" min={0} max={359} value={tonoLibre} aria-label="Tono"
@@ -1152,7 +973,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                   {[["Claro", 0], ["Medio", 1], ["Profundo", 2]].map(([etq, i]) => (
-                    <button key={etq} type="button" onClick={() => { setIntensidadLibre(i); setDraft(p => ({ ...p, themeColor: colorDeHsl(tonoLibre, i), themeColorManual: true })); }}
+                    <button key={etq} type="button" className="ef-hover-fill" onClick={() => { setIntensidadLibre(i); setDraft(p => ({ ...p, themeColor: colorDeHsl(tonoLibre, i), themeColorManual: true })); }}
                       style={{
                         flex: 1, height: 36, borderRadius: 10, cursor: "pointer", fontSize: 13, fontWeight: 500,
                         border: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
@@ -1165,21 +986,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 </div>
               </div>
             )}
-
-            <div style={{ display: "flex", gap: 10 }}>
-              <button type="button" className="ef-hover-fill"
-                onClick={() => setDraft(p => ({ ...p, themeColor: null, themeColorManual: true }))}
-                style={{ flex: 1, padding: "14px 0", background: "rgba(255,255,255,0.12)", border: BORDER, borderRadius: 18, color: SUB, fontSize: 14, cursor: "pointer", fontWeight: 600 }}>
-                Sin color
-              </button>
-              <button type="button" className="ef-hover-fill"
-                onClick={() => setShowColor(false)}
-                style={{ flex: 2, padding: "14px 0", background: "rgba(52,211,153,0.25)", border: "1px solid rgba(52,211,153,0.4)", borderRadius: 18, color: TEXT, fontSize: 14, cursor: "pointer", fontWeight: 700 }}>
-                Listo
-              </button>
-            </div>
-          </div>
-        </div>
+        </GlassPopover>
       )}
 
       {/* ── Location modal (full-screen) ── */}

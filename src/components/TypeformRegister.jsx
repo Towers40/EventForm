@@ -34,7 +34,7 @@ function PillSelect({ field, value, onChange }) {
       {(field.options || []).map((opt) => {
         const active = value === opt;
         return (
-          <button
+          <button className="ef-hover-fill"
             key={opt}
             type="button"
             onClick={() => onChange(field.id, active ? "" : opt)}
@@ -65,7 +65,7 @@ function PillMultiSelect({ field, value, onChange }) {
       {(field.options || []).map((opt) => {
         const active = selected.includes(opt);
         return (
-          <button
+          <button className="ef-hover-fill"
             key={opt}
             type="button"
             onClick={() => {
@@ -258,14 +258,14 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
                   <div style={{ fontSize: 12, color: "#8fa3b1", marginTop: 2 }}>Hasta {maxPerUser} por persona · un QR por entrada</div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <button type="button" aria-label="Una entrada menos"
+                  <button className="ef-hover-fill" type="button" aria-label="Una entrada menos"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     disabled={quantity <= 1}
                     style={{ width: 34, height: 34, borderRadius: 14, background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.15)", color: quantity <= 1 ? "rgba(255,255,255,0.25)" : "#ffffff", fontSize: 19, fontWeight: 700, cursor: quantity <= 1 ? "default" : "pointer", lineHeight: 1 }}>
                     −
                   </button>
                   <span aria-live="polite" style={{ minWidth: 28, textAlign: "center", fontSize: 18, fontWeight: 800, color: "#34d399" }}>{quantity}</span>
-                  <button type="button" aria-label="Una entrada más"
+                  <button className="ef-hover-fill" type="button" aria-label="Una entrada más"
                     onClick={() => setQuantity((q) => Math.min(maxPerUser, q + 1))}
                     disabled={quantity >= maxPerUser}
                     style={{ width: 34, height: 34, borderRadius: 14, background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.15)", color: quantity >= maxPerUser ? "rgba(255,255,255,0.25)" : "#ffffff", fontSize: 19, fontWeight: 700, cursor: quantity >= maxPerUser ? "default" : "pointer", lineHeight: 1 }}>

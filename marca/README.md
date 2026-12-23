@@ -22,7 +22,8 @@ Genera (con Chrome sin ventana, sin dependencias nuevas):
 - `public/brand/scanin-logo.svg` / `scanin-logo-fondo.svg` — copias limpias (sin el
   manifiesto C2PA) que usa la app: encabezado, bienvenida, login, Descubrir, entrada.
   Componente: `ScanInLogo` en `src/lib/brand.jsx`.
-- `public/brand/scanin-logo.png` — cabecera de los correos (`server/mailer.js`) y pie
+- `server/assets/scanin-logo.png` — cabecera de los correos, incrustada (`server/mailer.js`)
+- `public/brand/scanin-logo.png` — reserva de los correos y pie
   del PDF de la entrada.
 - `public/favicon.svg`, `favicon.ico`, `icon-16/32.png` — pestaña del navegador.
 - `public/icon-180.png` (iPhone), `icon-192/512.png`, `icon-512-maskable.png`

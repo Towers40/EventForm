@@ -191,7 +191,7 @@ body::after {
 .dtp-hoja-fondo {
   position: fixed; inset: 0; z-index: 400;
   display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(0, 0, 0, 0.62);
+  background: rgba(0, 0, 0, 0.62); overscroll-behavior: contain;
   animation: dtp-fondo 0.2s ease-out;
 }
 .dtp-hoja {
@@ -205,12 +205,60 @@ body::after {
   animation: dtp-sube 0.34s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .dtp-hoja-titulo {
-  flex-shrink: 0; margin: 0; padding: 18px 20px 2px; text-align: center;
+  flex-shrink: 0; margin: 0; padding: 12px 20px 0; text-align: center;
   font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: #fff;
 }
 .dtp-hoja-cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .dtp-hoja-pie { flex-shrink: 0; padding: 10px 16px 14px; border-top: 1px solid var(--tf-divider); }
 .dtp-hora { display: flex; align-items: center; padding: 8px 12px; border-top: 1px solid var(--tf-divider); }
+/* Mitades Inicio / Fin: la pastilla blanca se desliza a la que se edita. */
+.dtp-mitades {
+  position: relative; flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr;
+  margin: 14px 16px 0; padding: 4px; border-radius: 16px; background: rgba(255, 255, 255, 0.1);
+}
+.dtp-mitades::before {
+  content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px);
+  border-radius: 12px; background: #fff; transition: transform 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.dtp-mitades[data-parte="fin"]::before { transform: translateX(100%); }
+.dtp-mitades button {
+  position: relative; min-width: 0; height: 52px; padding: 0 12px; border: none; border-radius: 12px; background: none;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; text-align: left;
+  color: #fff; font: inherit; cursor: pointer; transition: color 0.25s ease;
+}
+.dtp-mitades button[aria-selected="true"] { color: #000; }
+.dtp-mitades button:disabled { cursor: default; color: rgba(229, 238, 255, 0.42); }
+.dtp-mitad-t { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; opacity: 0.7; }
+.dtp-mitad-v { font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dtp-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.dtp-hoja { overflow: hidden; }
+.dtp-panel--der { animation: dtp-der 0.42s cubic-bezier(0.32, 0.72, 0, 1); }
+.dtp-panel--izq { animation: dtp-izq 0.42s cubic-bezier(0.32, 0.72, 0, 1); }
+@keyframes dtp-der { from { opacity: 0; transform: translateX(100%); } }
+@keyframes dtp-izq { from { opacity: 0; transform: translateX(-100%); } }
+/* Ruedas de hora y minutos: atenuadas hasta que se elige una hora. */
+.dtp-rueda { flex: 1; position: relative; height: 132px; overflow: hidden; }
+.dtp-rueda::before {
+  content: ""; position: absolute; left: 4px; right: 4px; top: 44px; height: 44px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06); transition: background 0.2s ease;
+}
+.dtp-rueda[data-elegido]::before { background: rgba(255, 255, 255, 0.14); }
+.dtp-rueda-lista {
+  position: relative; height: 100%; box-sizing: border-box; padding: 44px 0; overflow-y: scroll; outline: none;
+  scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.3), #000 38%, #000 62%, rgba(0, 0, 0, 0.3));
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.3), #000 38%, #000 62%, rgba(0, 0, 0, 0.3));
+}
+.dtp-rueda-lista::-webkit-scrollbar { display: none; }
+.dtp-rueda-lista:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5); border-radius: 12px; }
+.dtp-rueda-lista > div {
+  height: 44px; scroll-snap-align: center; display: grid; place-items: center; cursor: pointer;
+  font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.4);
+  -webkit-user-select: none; user-select: none;
+}
+.dtp-rueda-lista > div[data-vivo] { font-size: 18px; color: rgba(255, 255, 255, 0.55); }
+.dtp-rueda[data-elegido] .dtp-rueda-lista > div[data-vivo] { font-weight: 700; color: #fff; }
+.dtp-listo { width: 100%; transition: background 0.25s ease, color 0.25s ease; }
 .dtp-hora-sep { flex-shrink: 0; padding: 0 2px 3px; font-size: 20px; font-weight: 700; color: rgba(255, 255, 255, 0.5); }
 /* El calendario ocupa el ancho de la hoja (Astryx lo deja en 7 × 32 px). */
 .dtp-hoja .dtp-calendar { padding: 4px 8px 6px; }
@@ -225,12 +273,15 @@ body::after {
 /* Pantallas bajas (iPhone SE con las barras de Safari): todo más junto para
    que la hora no quede debajo de "Listo". */
 @media (max-height: 620px) {
-  .dtp-hoja-titulo { padding-top: 12px; }
+  .dtp-hoja-titulo { padding-top: 4px; font-size: 15px; }
+  .dtp-mitades { margin-top: 8px; padding: 3px; }
+  .dtp-mitades::before { top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); }
+  .dtp-mitades button { height: 40px; }
   .dtp-hoja .astryx-calendar { padding-top: 4px; padding-bottom: 4px; }
   .dtp-hoja .astryx-calendar [role="gridcell"] { height: 32px; }
   .dtp-hoja .astryx-calendar [role="columnheader"] { height: 26px; }
   .dtp-hoja .astryx-calendar-day { width: 30px; height: 30px; }
-  .dtp-hora { padding: 4px 12px; }
+  .dtp-hora { padding: 0 12px; }
   .dtp-hoja-pie { padding: 8px 16px 10px; }
 }
 @keyframes dtp-sube { from { transform: translateY(100%); } }
@@ -244,7 +295,76 @@ body::after {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dtp-hoja, .dtp-hoja-fondo { animation: none; }
+  .dtp-hoja, .dtp-hoja-fondo, .dtp-panel { animation: none; }
+  .dtp-mitades::before { transition: none; }
+}
+
+/* ── Ventana flotante de vidrio (GlassPopover.jsx) ── */
+.glass-pop-capa { position: fixed; inset: 0; z-index: 390; touch-action: none; }
+.glass-pop {
+  position: fixed; z-index: 391; box-sizing: border-box;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 24px; color: #fff;
+  background: linear-gradient(160deg, rgba(74, 78, 88, 0.56), rgba(26, 28, 33, 0.62) 55%, rgba(38, 41, 48, 0.6));
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  /* Brillo del canto: luz arriba a la izquierda, reflejo tenue abajo. */
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.24),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 12px 28px rgba(255, 255, 255, 0.05),
+    0 20px 56px rgba(0, 0, 0, 0.5);
+  animation: glass-pop 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.glass-pop::-webkit-scrollbar { display: none; }
+.glass-pop-cuerpo { padding: 8px 16px 16px; }
+.glass-pop-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.glass-pop-cab p { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.glass-pop-cab button {
+  min-height: 44px; margin-right: -8px; padding: 0 8px; border: none; background: none;
+  color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.glass-pop-cab button:active { opacity: 0.6; }
+.glass-pop-campo {
+  width: 100%; height: 48px; box-sizing: border-box; margin-bottom: 10px; padding: 0 14px;
+  border: none; border-radius: 14px; outline: none; background: rgba(255, 255, 255, 0.14);
+  color: #fff; caret-color: var(--tf-accent); font: inherit; font-size: 18px;
+}
+.glass-pop-ops { display: flex; gap: 6px; }
+.glass-pop-ops button {
+  flex: 1 1 0; min-width: 0; height: 44px; padding: 0 4px; border: none; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.glass-pop-ops button:active { background: rgba(255, 255, 255, 0.2); }
+.glass-pop-ops button[aria-pressed="true"] { background: #fff; color: #000; font-weight: 600; }
+@keyframes glass-pop { from { opacity: 0; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .glass-pop { animation: none; } }
+@media (prefers-reduced-transparency: reduce) { .glass-pop { background: rgb(38, 40, 46); } }
+
+/* Botones de vidrio gris (Publicación: visibilidad, gratis / de pago). Todos
+   del mismo color; el elegido se distingue por el contorno y el texto. */
+.vidrio-btn {
+  flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 8px; border-radius: 14px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.12); color: rgba(229, 238, 255, 0.64);
+  font: inherit; font-size: 15px; font-weight: 500;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.09) 60%, rgba(255, 255, 255, 0.13));
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.2), inset -1px -1px 0 rgba(255, 255, 255, 0.06);
+  transition: box-shadow 0.15s ease;
+}
+.vidrio-btn[aria-pressed="true"] { border-color: #fff; color: #fff; font-weight: 600; }
+.vidrio-btn:active { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.16); }
+
+/* Precio editable en su propia fila (Crear evento). */
+.ce-precio {
+  display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 128px; height: 40px;
+  padding: 0 12px; border-radius: 12px; background: var(--tf-field); color: #fff; font-size: 16px; cursor: text;
+}
+.ce-precio:focus-within { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.ce-precio input {
+  flex: 1; min-width: 0; height: 100%; padding: 0; border: none; outline: none; background: none;
+  color: inherit; caret-color: var(--tf-accent); font: inherit; font-weight: 600;
 }
 
 /* ── Dashboard: "Público que vuelve" (tabla compacta con celdas de calor) ── */
@@ -1135,7 +1255,23 @@ select:-webkit-autofill {
   .dash-rank-fila:hover td { background: rgba(255, 255, 255, 0.05); }
   .dash-rank th button:hover { color: #fff; }
   .crm-persona:hover { background: rgba(255, 255, 255, 0.05); }
-  .ef-hover-fill:active { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.16); }
+  /* Campos: todos se aclaran al pasar el cursor, en toda la app. Con sombra
+     interior y no con fondo, que muchos llevan en línea. Enfocado manda su aro. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], :disabled, :focus),
+  textarea:not(:disabled, :focus),
+  select:not(:disabled) { transition: box-shadow 0.15s ease; }
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], :disabled, :focus):hover,
+  textarea:not(:disabled, :focus):hover,
+  select:not(:disabled):hover { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.07); }
+  /* Filas de una tarjeta (icono + campo o interruptor): se aclara la fila entera. */
+  .ef-fila { transition: box-shadow 0.15s ease; }
+  .ef-fila:hover { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.06); }
+  .ef-fila input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):hover { box-shadow: none; }
+  .vidrio-btn:hover { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.1); }
+  .dtp-rueda-lista > div:hover { color: #fff; }
+  .dtp-mitades button:not(:disabled, [aria-selected="true"]):hover { background: rgba(255, 255, 255, 0.08); }
+  .glass-pop-ops button:not([aria-pressed="true"]):hover { background: rgba(255, 255, 255, 0.18); }
+  .ef-hover-fill:active, .vidrio-btn:active { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.16); }
   .soft-btn.ef-hover-fill:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.08); }
   .ef-pill:hover { background: rgba(255,255,255,0.14); }
   .ef-pill-on:hover { background: #e9edf5; }

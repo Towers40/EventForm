@@ -10,6 +10,11 @@ import { DirectionsSheet } from "./ui.jsx";
  * capa transparente que los captura. Es también lo que evita que el usuario
  * arrastre el mapa incrustado sin querer al hacer scroll.
  */
+// OpenStreetMap no ofrece mapa oscuro incrustado: se invierte la luz y se gira
+// el tono 180° (el agua sigue azul y el verde, verde), con menos color para que
+// combine con el fondo negro. Sin proveedor nuevo: nadie más recibe datos.
+const MAPA_OSCURO = "invert(1) hue-rotate(180deg) saturate(0.7) brightness(1.1) contrast(0.9)";
+
 export default function LocationMap({ lat, lng, height = 200, label, radius = 16 }) {
   const [abierto, setAbierto] = useState(false);
   const la = Number(lat);
@@ -30,13 +35,13 @@ export default function LocationMap({ lat, lng, height = 200, label, radius = 16
         style={{
           position: "relative", borderRadius: radius, overflow: "hidden",
           border: "1px solid rgba(255,255,255,0.12)", cursor: "pointer",
-          boxShadow: "0 6px 22px rgba(0,0,0,0.3)",
+          boxShadow: "0 6px 22px rgba(0,0,0,0.3)", background: "#16181c",
         }}
       >
         <iframe
           title="Mapa del evento"
           src={src}
-          style={{ width: "100%", height, border: "none", display: "block", pointerEvents: "none" }}
+          style={{ width: "100%", height, border: "none", display: "block", pointerEvents: "none", filter: MAPA_OSCURO }}
           loading="lazy"
         />
         {/* Capa que captura el toque (el iframe se lo tragaría) y da la pista

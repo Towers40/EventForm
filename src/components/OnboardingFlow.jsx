@@ -161,7 +161,7 @@ function TFLocationPicker({ value, onChange }) {
                 border: "1px solid #e2e8f0", overflow: "hidden",
               }}>
                 {suggestions.map((s, i) => (
-                  <button
+                  <button className="ef-hover-fill"
                     key={s.id || i}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}

@@ -46,7 +46,7 @@ export default function EventCard({ ev, destacado = false, duplicado = false }) 
   const cat   = DISCOVER_CATEGORIES.find(c => c.slug === ev.category)
     || DISCOVER_CATEGORIES.find(c => c.slug === "otro");
   const price = ev.isPaid
-    ? (ev.price ? `$${Number(ev.price).toLocaleString(getLocale())}` : "De pago")
+    ? (ev.price ? `$${Number(ev.price).toLocaleString(getLocale())}` : "$") // sin valor guardado: solo el símbolo
     : "Gratis";
   const horaInicio = formatTime12(ev.startTime);
   const lugar = (ev.location || ev.address || "").trim();
@@ -89,7 +89,7 @@ export default function EventCard({ ev, destacado = false, duplicado = false }) 
             </span>
           )}
           {horaInicio && <span style={{ color: "rgba(229,238,255,0.5)" }}>{horaInicio}</span>}
-          <span style={{
+          <span title={price === "$" ? "De pago" : undefined} style={{
             marginLeft: "auto", fontWeight: 700, borderRadius: 6, padding: "1px 7px", lineHeight: 1.35, whiteSpace: "nowrap",
             background: ev.isPaid ? "rgba(251,191,36,0.12)" : "rgba(52,211,153,0.12)",
             color: ev.isPaid ? "#fbbf24" : "#34d399",

@@ -38,6 +38,7 @@ import { publicBaseUrl } from "./lib/platform.js";
 import SlideToCancel from "./components/SlideToCancel.jsx";
 import { IconButton, DataRow, IcoCalendar, IcoPin, EventTintLayer, Glyph, IcoCheck, IcoX, IcoAlert, IcoHourglass, MenuFila, Chevron } from "./components/ui.jsx";
 import { DISCOVER_CATEGORIES } from "./lib/categories.js";
+import { guessCategory } from "./lib/categoryGuess.js";
 import { CategoryIcon } from "./lib/categoryIcons.jsx";
 import { eventFontProps, getEventFont, loadEventFont } from "./lib/fonts.js";
 import { eventTint } from "./lib/dominantColor.js";
@@ -191,10 +192,13 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   });
 
   const _hasDraft = Boolean(_realInitial || _realPending);
+  // /app?editar=<id>: "Editar evento" de la página pública de un evento propio.
+  const [editarId, setEditarId] = useState(() => new URLSearchParams(window.location.search).get("editar"));
   // Al volver con "atrás" desde la página de un evento, HostApp se monta de
   // nuevo: se retoma la pestaña que guardó el historial (solo las de lista,
   // que no necesitan un evento seleccionado) en vez de caer siempre en Inicio.
   const [view, setView] = useState(() => {
+    if (editarId) return "mis_eventos"; // mientras llegan los eventos
     if (_hasDraft) return "builder";
     const previa = typeof window !== "undefined" ? window.history.state?.efView : null;
     return ["inicio", "mis_eventos", "mis_tickets", "discover", "stats", "mi_cuenta"].includes(previa) ? previa : "inicio";
@@ -494,6 +498,22 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
     pushHistory("create_wizard", event.id);
   };
 
+  // Abre el editor pedido por enlace en cuanto llega la lista (solo trae los
+  // eventos propios: con el id de otro no pasa nada). Reescribe el paso del
+  // historial, así "volver" lleva a la página del evento de la que se venía.
+  useEffect(() => {
+    if (!editarId || eventsLoading) return;
+    setEditarId(null);
+    const event = events.find((e) => e.id === editarId);
+    try {
+      window.history.replaceState(event
+        ? { efView: "create_wizard", efEvId: event.id, efVolver: true }
+        : { efView: "mis_eventos", efEvId: null }, "", "/app");
+    } catch { /* noop */ }
+    if (event) editEvent(event);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editarId, eventsLoading, events]);
+
   const generatePreliminaryForm = (finalDraft) => {
     // If editing an existing event (already has fields), go straight to builder
     if (finalDraft.fields?.length > 0) {
@@ -536,6 +556,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
       return;
     }
     const toSave = { ...draft, slug: draft.slug || makeSlug(draft.title) };
+    delete toSave.categoryAuto; // solo sirve mientras se edita
     try {
       const saved = await persistEvent(toSave);
       setEvents((p) => {
@@ -1027,7 +1048,17 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
   useEffect(() => { loadEventFont(draft?.fontId); }, [draft?.fontId]);
   const [showTools, setShowTools] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [visOpen, setVisOpen] = useState(false);
+
+  // Categoría por defecto según el nombre y la descripción. `categoryAuto`
+  // guarda la que se puso sola: mientras siga siendo esa, se actualiza al
+  // cambiar el texto; si el organizador toca una (queda en `false`) o ya venía
+  // elegida (IA de la portada, evento publicado), no se cambia.
+  useEffect(() => {
+    if (draft.categoryAuto === false) return;
+    if (draft.category && draft.category !== draft.categoryAuto) return;
+    const c = guessCategory(draft.title, draft.eventDescription);
+    if (c && c !== draft.category) setDraft((p) => ({ ...p, category: c, categoryAuto: c }));
+  }, [draft.title, draft.eventDescription, draft.category, draft.categoryAuto, setDraft]);
   const [showLoc, setShowLoc] = useState(false);
   const [dragId, setDragId] = useState(null);
   const itemRefs = useRef(new Map());
@@ -1224,7 +1255,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
               fontSize: 24 * getEventFont(draft.fontId).headingScale,
               fontWeight: getEventFont(draft.fontId).headingWeight,
               letterSpacing: getEventFont(draft.fontId).headingSpacing,
-              color: "#ffffff",
+              color: "#ffffff", borderRadius: 12,
               background: "transparent", boxSizing: "border-box",
               textAlign: "center",
             }}
@@ -1238,7 +1269,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
             rows={3}
             style={{
               width: "100%", border: "none", outline: "none", resize: "none",
-              fontSize: 16, color: "rgba(229,238,255,0.5)", lineHeight: 1.7,
+              fontSize: 16, color: "rgba(229,238,255,0.5)", lineHeight: 1.7, borderRadius: 12,
               background: "transparent", boxSizing: "border-box",
             }}
           />
@@ -1525,26 +1556,18 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
           Publicación
         </h3>
 
-        {/* Visibility */}
+        {/* Visibilidad: tres botones a la vista, sin desplegar nada */}
         <div style={{ marginBottom: 20 }}>
           <label style={bldLabel}>Visibilidad</label>
-          <button type="button" onClick={() => setVisOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={visOpen} className="ef-hover-fill"
-            style={{ width: "100%", minHeight: 56, display: "flex", alignItems: "center", gap: 12, textAlign: "left", padding: "8px 16px 8px 8px", border: "none", borderRadius: 16, background: "var(--tf-field)", color: "#fff", cursor: "pointer" }}>
-            <span style={{ width: 40, height: 40, borderRadius: 12, background: "var(--tf-surface-2)", display: "grid", placeItems: "center", flexShrink: 0 }}>{visActual.icon}</span>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 16, fontWeight: 500 }}>{visActual.label}</span>
-              <span style={{ display: "block", fontSize: 13, color: "var(--tf-muted)", marginTop: 1 }}>{visActual.desc}</span>
-            </span>
-            <Chevron open={visOpen} />
-          </button>
-          {visOpen && (
-            <div role="listbox" aria-label="Visibilidad" className="ef-menu-in" style={{ marginTop: 6, padding: 6, borderRadius: 16, background: "var(--tf-field)" }}>
-              {VIS_OPTIONS.map((o) => (
-                <MenuFila key={o.value} icon={o.icon} label={o.label} desc={o.desc} active={o.value === visActual.value}
-                  onClick={() => { setDraft((p) => ({ ...p, visibility: o.value })); setVisOpen(false); }} />
-              ))}
-            </div>
-          )}
+          <div role="group" aria-label="Visibilidad" style={{ display: "flex", gap: 8 }}>
+            {VIS_OPTIONS.map((o) => (
+              <button key={o.value} type="button" className="vidrio-btn" aria-pressed={o.value === visActual.value}
+                onClick={() => setDraft((p) => ({ ...p, visibility: o.value }))}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <p style={{ margin: "8px 2px 0", fontSize: 13, color: "var(--tf-muted)" }}>{visActual.desc}</p>
         </div>
 
         {/* Category */}
@@ -1556,8 +1579,8 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
               return (
                 <button
                   key={c.slug}
-                  type="button"
-                  onClick={() => setDraft(p => ({ ...p, category: active ? null : c.slug }))}
+                  type="button" className="ef-hover-fill" aria-pressed={active}
+                  onClick={() => setDraft(p => ({ ...p, category: active ? null : c.slug, categoryAuto: false }))}
                   style={{
                     display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8,
                     padding: "14px 6px 12px", borderRadius: 16, cursor: "pointer",
@@ -1572,6 +1595,9 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
               );
             })}
           </div>
+          {draft.category && draft.category === draft.categoryAuto && (
+            <p style={{ margin: "8px 2px 0", fontSize: 13, color: "var(--tf-muted)" }}>Elegida según el nombre y la descripción. Puedes cambiarla.</p>
+          )}
         </div>
 
         {/* Price */}
@@ -1584,9 +1610,8 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
             ].map(opt => {
               const active = !!draft.isPaid === opt.key;
               return (
-                <button key={String(opt.key)} type="button"
+                <button key={String(opt.key)} type="button" className="vidrio-btn" aria-pressed={active}
                   onClick={() => opt.key ? setDraft(p => ({ ...p, isPaid: true, priceType: "paid" })) : setDraft(p => ({ ...p, isPaid: false, priceType: "free", price: null }))}
-                  style={{ fontSize: 13, flex: 1, padding: "11px 8px", cursor: "pointer", fontWeight: 700, borderRadius: 14, background: active ? "rgba(52,211,153,0.22)" : "rgba(255,255,255,0.06)", border: `1px solid ${active ? "rgba(52,211,153,0.4)" : "rgba(255,255,255,0.1)"}`, color: active ? "#ffffff" : "rgba(229,238,255,0.5)" }}
                 >
                   {opt.label}
                 </button>

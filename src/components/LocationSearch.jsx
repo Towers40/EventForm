@@ -167,7 +167,7 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
           {ciudades.map((c) => {
             const on = c === ciudad;
             return (
-              <button key={c} type="button" onClick={() => elegirCiudad(c)} aria-pressed={on}
+              <button className="ef-hover-fill" key={c} type="button" onClick={() => elegirCiudad(c)} aria-pressed={on}
                 style={{
                   flexShrink: 0, height: 44, padding: "0 16px", borderRadius: 14, cursor: "pointer", whiteSpace: "nowrap",
                   fontSize: 15, fontWeight: on ? 600 : 500, fontFamily: "inherit",

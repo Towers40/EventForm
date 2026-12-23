@@ -196,7 +196,7 @@ export default function DateTimePicker({ date, time, onChange, minDate, minTime,
 
       {/* Trigger buttons */}
       <div ref={wrapRef} style={{ display: "flex", gap: 10, minWidth: 0 }}>
-        <button
+        <button className="ef-hover-fill"
           type="button"
           aria-expanded={abierto === "fecha"}
           onClick={(e) => openPicker(e.currentTarget, "fecha")}
@@ -208,7 +208,7 @@ export default function DateTimePicker({ date, time, onChange, minDate, minTime,
           <span style={{ fontSize: 11, color: "#8fa3b1" }}>▾</span>
         </button>
 
-        <button
+        <button className="ef-hover-fill"
           type="button"
           aria-expanded={abierto === "hora"}
           onClick={(e) => openPicker(e.currentTarget, "hora")}
