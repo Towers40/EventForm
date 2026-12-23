@@ -176,7 +176,9 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   Excepción en Crear evento (dic 2026): Capacidad y Color del evento flotan
   junto a su fila en `GlassPopover.jsx` (vidrio, sin mover la página ni ocupar
   la pantalla); Precio y Visibilidad son interruptores en la propia fila, y el
-  valor del precio se escribe ahí mismo. No volver a ponerles ventana.
+  valor del precio se escribe ahí mismo. No volver a ponerles ventana. En táctil
+  nada enfoca un campo solo (el teclado desplaza la página) y Capacidad usa su
+  propio teclado de números.
   En Publicación (Builder) visibilidad y gratis/de pago son botones de vidrio
   gris (`.vidrio-btn`), todos del mismo color; el elegido, con contorno blanco.
 * **Fecha y hora (Crear evento):** `EventDateSheet.jsx`, una hoja con dos mitades

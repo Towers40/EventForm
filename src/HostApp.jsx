@@ -100,7 +100,7 @@ function IconFieldMulti({ size = 16 }) { return <svg {...svgBase(size)}><path d=
 function IconFieldCheck({ size = 16 }) { return <svg {...svgBase(size)}><rect x="3" y="3" width="18" height="18" rx="4" /><path d="m8 12 3 3 5-6" /></svg>; }
 
 const FIELD_TYPES = [
-  { type: "text", label: "Texto corto", desc: "Una línea: nombre, empresa…", icon: <IconFieldText size={20} /> },
+  { type: "text", label: "Texto personalizado", desc: "Escribe tu propia pregunta", icon: <IconFieldText size={20} /> },
   { type: "email", label: "Email", desc: "Valida que sea un correo", icon: <IconFieldEmail size={20} /> },
   { type: "phone", label: "Teléfono", desc: "Número de contacto", icon: <IconFieldPhone size={20} /> },
   { type: "age", label: "Edad", desc: "Años cumplidos", icon: <IconFieldAge size={20} /> },
@@ -125,7 +125,7 @@ const VIS_OPTIONS = [
 // Los menús se abren EN la página (empujan lo de debajo), sin ventana ni fondo.
 
 const DEFAULTS = {
-  text: "Nombre completo", email: "Correo electrónico", phone: "Teléfono",
+  text: "", email: "Correo electrónico", phone: "Teléfono",
   age: "Edad", number: "Número", textarea: "Comentarios u observaciones",
   select: "Selecciona una opción", multi_select: "¿Cómo te enteraste?",
   checkbox: "Acepto los términos",
@@ -553,6 +553,13 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
     }
     if (!draft.fields?.length) {
       alert("Agrega al menos un campo al formulario.");
+      return;
+    }
+    // El campo personalizado nace sin título: no se publica en blanco.
+    const sinTitulo = draft.fields.find((f) => !f.label?.trim());
+    if (sinTitulo) {
+      setEditFid(sinTitulo.id);
+      alert("Escribe la pregunta del campo sin título o elimínalo.");
       return;
     }
     const toSave = { ...draft, slug: draft.slug || makeSlug(draft.title) };
@@ -1455,8 +1462,8 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
                 >
                   ⣿
                 </span>
-                <span style={{ fontWeight: 700, fontSize: 15, color: "#ffffff" }}>
-                  {f.label}
+                <span style={{ fontWeight: 700, fontSize: 15, color: f.label?.trim() ? "#ffffff" : "rgba(229,238,255,0.5)" }}>
+                  {f.label?.trim() ? f.label : "Campo sin título"}
                 </span>
               </div>
               {f.description && (
@@ -1477,6 +1484,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
                   <input
                     className="tf-input-line"
                     style={{ fontSize: 16 }}
+                    placeholder="Escribe aquí tu pregunta"
                     value={f.label}
                     onChange={(e) => onUpdate(f.id, { label: e.target.value })}
                   />

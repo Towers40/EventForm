@@ -20,6 +20,7 @@ export function useScrollLock(ref, zonas) {
     // ser pasivo, y React los pone pasivos: por eso va a mano.
     const capa = ref.current;
     const frenar = (e) => {
+      if (e.target.type === "range") return; // deslizadores: necesitan el arrastre
       const zona = e.target.closest?.(zonas);
       if (!zona || zona.scrollHeight <= zona.clientHeight) e.preventDefault();
     };

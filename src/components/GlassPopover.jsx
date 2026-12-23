@@ -1,15 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useScrollLock } from "../lib/useScrollLock.js";
 
 // Ventana pequeña de "vidrio" (liquid glass) que flota junto a la fila que la
 // abre: no empuja la página ni ocupa la pantalla. Se cierra con "Listo",
 // tocando fuera o con Escape. Va en un portal a <body> y su sitio se calcula
-// con la zona VISIBLE (visualViewport), para que el teclado no la tape.
+// con la zona VISIBLE (visualViewport), para que el teclado no la tape. La
+// página de debajo no se mueve mientras está abierta.
+// `listo`: true pone "Listo" en verde (ya se eligió algo).
 const MARGEN = 12;
 const HUECO = 8;
 
-export default function GlassPopover({ anchorRef, titulo, ancho = 336, onClose, children }) {
+export default function GlassPopover({ anchorRef, titulo, ancho = 336, listo = false, onClose, children }) {
   const ref = useRef(null);
+  const todo = useRef(null);
+  useScrollLock(todo, ".glass-pop");
   const cerrar = useRef(onClose);
   cerrar.current = onClose;
   const [pos, setPos] = useState(null);
@@ -58,21 +63,21 @@ export default function GlassPopover({ anchorRef, titulo, ancho = 336, onClose, 
   }, []);
 
   return createPortal(
-    <>
+    <div ref={todo}>
       <div className="glass-pop-capa" onClick={onClose} />
       <div ref={ref} className="glass-pop" role="dialog" aria-label={titulo}
         style={pos
           ? { top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight, transformOrigin: pos.origen }
-          : { top: 0, left: 0, width: ancho, visibility: "hidden" }}>
+          : { top: 0, left: 0, width: ancho, opacity: 0 }}>
         <div className="glass-pop-cuerpo">
           <div className="glass-pop-cab">
             <p>{titulo}</p>
-            <button type="button" onClick={onClose}>Listo</button>
+            <button type="button" data-listo={listo || undefined} onClick={onClose}>Listo</button>
           </div>
           {children}
         </div>
       </div>
-    </>,
+    </div>,
     document.body
   );
 }

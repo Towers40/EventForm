@@ -321,9 +321,10 @@ body::after {
 .glass-pop-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .glass-pop-cab p { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .glass-pop-cab button {
-  min-height: 44px; margin-right: -8px; padding: 0 8px; border: none; background: none;
-  color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  height: 36px; margin: 4px 0; padding: 0 16px; border: none; border-radius: 10px; background: rgba(255, 255, 255, 0.14);
+  color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s ease, color 0.2s ease;
 }
+.glass-pop-cab button[data-listo] { background: var(--tf-accent); color: var(--tf-on-accent); }
 .glass-pop-cab button:active { opacity: 0.6; }
 .glass-pop-campo {
   width: 100%; height: 48px; box-sizing: border-box; margin-bottom: 10px; padding: 0 14px;
@@ -331,6 +332,14 @@ body::after {
   color: #fff; caret-color: var(--tf-accent); font: inherit; font-size: 18px;
 }
 .glass-pop-ops { display: flex; gap: 6px; }
+/* Teclado propio de números (táctil): sin el del sistema la página no se mueve. */
+.glass-pop-teclas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+.glass-pop-teclas button {
+  height: 44px; padding: 0; border: none; border-radius: 12px; background: rgba(255, 255, 255, 0.1);
+  color: #fff; font: inherit; font-size: 20px; font-weight: 500; cursor: pointer; display: grid; place-items: center;
+}
+.glass-pop-teclas button:active { background: rgba(255, 255, 255, 0.26); }
+.glass-pop-teclas button:nth-child(10) { grid-column: 2; }
 .glass-pop-ops button {
   flex: 1 1 0; min-width: 0; height: 44px; padding: 0 4px; border: none; border-radius: 10px;
   background: rgba(255, 255, 255, 0.1); color: #fff; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;

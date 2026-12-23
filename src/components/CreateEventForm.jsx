@@ -120,6 +120,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   const descRef = useRef(null);
   const colorBtnRef = useRef(null);
   const ultimoPrecio = useRef("");
+  const capNueva = useRef(true); // la próxima cifra del teclado propio empieza de cero
 
   const up = (k, v) => setDraft(p => ({ ...p, [k]: v }));
 
@@ -168,8 +169,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   // Descripción: igual, se abre sin mover la página (con autoFocus el teclado
   // la desplazaba al pulsar "Agregar descripción").
   useEffect(() => { if (showDesc && !tactil) descRef.current?.focus({ preventScroll: true }); }, [showDesc, tactil]);
-  // Con ratón se escribe directo; en táctil no se enfoca solo, porque el
-  // teclado desplazaría la página (hay valores para tocar).
+  // Capacidad: con ratón se escribe directo. En táctil la ventana trae su
+  // propio teclado de números, porque el del sistema desplazaba la página.
   useEffect(() => { if (showCap && !tactil) capRef.current?.focus({ preventScroll: true }); }, [showCap, tactil]);
 
   // Precio: el interruptor pasa de gratis a de pago y el valor se escribe en la
@@ -181,13 +182,19 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
       setDraft(p => ({ ...p, priceType: "free", price: "", isPaid: false }));
       return;
     }
-    // flushSync: el campo ya existe al enfocarlo dentro del propio toque (el
-    // iPhone solo abre el teclado así).
     flushSync(() => {
       setPagoSinValor(true);
       setDraft(p => ({ ...p, priceType: "paid", price: ultimoPrecio.current, isPaid: Number(ultimoPrecio.current) > 0 }));
     });
-    priceRef.current?.focus();
+    // En táctil no se enfoca: abrir el teclado al encender desplazaba la página.
+    if (!tactil) priceRef.current?.focus({ preventScroll: true });
+  }
+  function teclaCap(k) {
+    const antes = String(draft.capacityNum || "");
+    const v = k === "borrar" ? antes.slice(0, -1) : ((capNueva.current ? "" : antes) + k).replace(/^0+/, "");
+    if (Number(v) > 1000) return; // mismo tope que el campo
+    capNueva.current = false;
+    up("capacityNum", v);
   }
   function escribirPrecio(e) {
     const el = e.target;
@@ -787,8 +794,13 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 fila. Alto fijo para que nada se mueva al cambiar. */}
             <div className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 12, height: 60, boxSizing: "border-box", padding: "0 18px" }}>
               <span style={{ color: SUB, display: "flex", marginRight: 2 }}><I.Dollar /></span>
-              <span style={{ flex: 1, fontSize: 15, color: TEXT }}>Precio</span>
-              {dePago ? (
+              {/* El texto dice qué hace el interruptor. Antes ponía "Gratis" a
+                  su lado y parecía que encenderlo la volvía gratis. */}
+              <span style={{ flex: 1, minWidth: 0, fontSize: 15, color: TEXT }}>
+                {dePago ? "Precio" : "Cobrar entrada"}
+                <span style={{ display: "block", fontSize: 12, color: SUB, marginTop: 2 }}>{dePago ? "En COP" : "Ahora es gratis"}</span>
+              </span>
+              {dePago && (
                 <label className="ce-precio">
                   <span aria-hidden="true">$</span>
                   <input ref={priceRef} type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off"
@@ -797,10 +809,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                     onChange={escribirPrecio}
                     onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
                 </label>
-              ) : (
-                <span style={{ fontSize: 15, color: SUB }}>Gratis</span>
               )}
-              <Toggle label="Entrada de pago" value={dePago} onChange={cambiarPago} />
+              <Toggle label="Cobrar entrada" value={dePago} onChange={cambiarPago} />
             </div>
           </div>
 
@@ -816,7 +826,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             </div>
 
             {/* Capacity */}
-            <button type="button" className="ef-hover-fill" ref={capBtnRef} aria-expanded={showCap} onClick={() => setShowCap(true)}
+            <button type="button" className="ef-hover-fill" ref={capBtnRef} aria-expanded={showCap} onClick={() => { capNueva.current = true; setShowCap(true); }}
               style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", ...rowDivider, textAlign: "left" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px" }}>
                 <span style={{ color: SUB }}><I.Capacity /></span>
@@ -875,10 +885,11 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
 
       {/* ── Capacidad: ventana flotante junto a su fila ── */}
       {showCap && (
-        <GlassPopover anchorRef={capBtnRef} titulo="Capacidad del evento" onClose={() => setShowCap(false)}>
+        <GlassPopover anchorRef={capBtnRef} titulo="Capacidad del evento" listo={Number(capVal) > 0} onClose={() => setShowCap(false)}>
           <input
             ref={capRef} className="glass-pop-campo"
-            type="number" inputMode="numeric" min="0" max="1000" placeholder="Ilimitada"
+            type="number" min="0" max="1000" placeholder="Ilimitada"
+            inputMode={tactil ? "none" : "numeric"} readOnly={tactil} tabIndex={tactil ? -1 : undefined}
             aria-label="Número máximo de asistentes"
             value={draft.capacityNum || ""}
             onChange={e => {
@@ -889,10 +900,20 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
           />
           <div className="glass-pop-ops">
             {[50, 100, 200, 500].map(n => (
-              <button key={n} type="button" aria-pressed={Number(capVal) === n} onClick={() => up("capacityNum", String(n))}>{n}</button>
+              <button key={n} type="button" aria-pressed={Number(capVal) === n} onClick={() => { capNueva.current = true; up("capacityNum", String(n)); }}>{n}</button>
             ))}
-            <button type="button" style={{ flexGrow: 2.2 }} aria-pressed={!(Number(capVal) > 0)} onClick={() => up("capacityNum", "")}>Ilimitada</button>
+            <button type="button" style={{ flexGrow: 2.2 }} aria-pressed={!(Number(capVal) > 0)} onClick={() => { capNueva.current = true; up("capacityNum", ""); }}>Ilimitada</button>
           </div>
+          {tactil && (
+            <div className="glass-pop-teclas">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map(k => (
+                <button key={k} type="button" onClick={() => teclaCap(k)}>{k}</button>
+              ))}
+              <button type="button" aria-label="Borrar" onClick={() => teclaCap("borrar")}>
+                <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5h11a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H9l-6.5-7Z" /><path d="m12 9.5 5 5M17 9.5l-5 5" /></svg>
+              </button>
+            </div>
+          )}
         </GlassPopover>
       )}
 
