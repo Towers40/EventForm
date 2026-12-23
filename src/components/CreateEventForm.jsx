@@ -245,6 +245,20 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   const token = useAuth()?.token;
   const ai = useAiSuggestion(token, setDraft);
 
+  // "Listo" en el inicio abre enseguida el fin, ya colocado en un valor válido
+  // (una hora después del inicio si no había fin o quedaba antes): así basta
+  // con pulsar "Listo" otra vez para aceptarlo.
+  const pasarAFin = () => {
+    setDraft(p => {
+      if (!p.startDate || !p.startTime) return p;
+      const endDate = !p.endDate || p.endDate < p.startDate ? p.startDate : p.endDate;
+      const endTime = !p.endTime || (endDate === p.startDate && p.endTime <= p.startTime) ? addOneHour(p.startTime) : p.endTime;
+      return { ...p, endDate, endTime };
+    });
+    setStartPicker(false);
+    setEndPicker(true);
+  };
+
   const startLabel = fmtDateTime(draft.startDate, draft.startTime);
   const endLabel   = draft.endDate
     ? (draft.endDate === draft.startDate
@@ -723,11 +737,13 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                       if (endDate === date && endTime && time && endTime <= time) endTime = addOneHour(time);
                       return { ...p, startDate: date, startTime: time, date, endDate, endTime };
                     })}
-                    onClose={() => setStartPicker(false)} />
+                    onClose={pasarAFin} />
                 )}
                 {endPicker && (
                   // El fin tampoco puede ser anterior al inicio el mismo día.
-                  <WheelPanel date={draft.endDate} time={draft.endTime} minDate={draft.startDate || today} minTime={draft.startTime}
+                  // `key`: si la rueda de inicio aún se estaba asentando al pulsar
+                  // "Listo", el fin se vuelve a colocar con la hora definitiva.
+                  <WheelPanel key={`${draft.startDate} ${draft.startTime}`} date={draft.endDate} time={draft.endTime} minDate={draft.startDate || today} minTime={draft.startTime}
                     onChange={({ date, time }) => setDraft(p => {
                       // No permitir hora de fin igual o anterior a la de inicio el mismo día.
                       let endTime = time;
@@ -771,7 +787,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 <input
                   type="url"
                   inputMode="url"
-                  placeholder="Enlace del evento (Zoom, Meet, Teams…)"
+                  placeholder="Enlace del evento"
                   value={draft.virtualUrl || ""}
                   onChange={e => up("virtualUrl", e.target.value)}
                   style={{ width: "100%", boxSizing: "border-box", background: "rgba(255,255,255,0.10)", border: BORDER, borderRadius: 14, padding: "13px 16px", fontSize: 16, color: TEXT, outline: "none", caretColor: ACCENT, fontFamily: "inherit" }}

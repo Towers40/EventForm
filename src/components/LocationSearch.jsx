@@ -161,17 +161,17 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
             )}
           </div>
         </div>
-        {/* Ciudad: la búsqueda se sesga hacia ella. */}
+        {/* Ciudad: la búsqueda se sesga hacia ella. Rectángulos de radio 14
+            como el campo de arriba, no píldoras. */}
         <div style={{ display: "flex", gap: 8, overflowX: "auto", padding: "10px 0 2px", maxWidth: 640, margin: "0 auto", scrollbarWidth: "none" }}>
           {ciudades.map((c) => {
             const on = c === ciudad;
             return (
               <button key={c} type="button" onClick={() => elegirCiudad(c)} aria-pressed={on}
                 style={{
-                  flexShrink: 0, height: 34, padding: "0 13px", borderRadius: 999, cursor: "pointer", whiteSpace: "nowrap",
-                  fontSize: 13.5, fontWeight: 500,
-                  background: on ? "#fff" : "transparent", color: on ? "#000" : "#fff",
-                  border: on ? "1px solid #fff" : "1px solid rgba(229,238,255,0.24)",
+                  flexShrink: 0, height: 44, padding: "0 16px", borderRadius: 14, cursor: "pointer", whiteSpace: "nowrap",
+                  fontSize: 15, fontWeight: on ? 600 : 500, fontFamily: "inherit",
+                  background: on ? "#fff" : "var(--tf-field)", color: on ? "#000" : "#fff", border: "none",
                 }}>
                 {c.replace(" D.C.", "")}
               </button>

@@ -209,7 +209,7 @@ export default {
   "La fecha de fin no puede ser anterior a la de inicio.": "The end date can't be before the start date.",
   "La hora de fin debe ser posterior a la hora de inicio.": "The end time must be after the start time.",
   "Evento virtual": "Virtual event",
-  "Enlace del evento (Zoom, Meet, Teams…)": "Event link (Zoom, Meet, Teams…)",
+  "Enlace del evento": "Event link",
   "Enlace no válido": "Invalid link",
   "Capacidad": "Capacity",
   "Capacidad del evento": "Event capacity",
