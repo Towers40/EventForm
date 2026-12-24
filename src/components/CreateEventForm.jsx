@@ -8,7 +8,7 @@ import { SOCIALS, socialUrl } from "../lib/socials.jsx";
 import { uploadImage } from "../lib/upload.js";
 import { dominantColorFromFile, dominantColorFromUrl, eventTint } from "../lib/dominantColor.js";
 import { EVENT_FONTS, DEFAULT_FONT_ID, getEventFont, loadAllEventFonts, loadEventFont, eventFontProps } from "../lib/fonts.js";
-import { IconButton, IcoBack, EventTintLayer, Glyph, IcoMove } from "./ui.jsx";
+import { IconButton, IcoBack, EventTintLayer, Glyph, IcoMove, Chevron } from "./ui.jsx";
 import AiSuggestPanel from "./AiSuggestPanel.jsx";
 import { useAiSuggestion } from "../lib/useAiSuggestion.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -49,10 +49,10 @@ function colorDeHsl(h, intensidad) {
 }
 
 // ── Toggle ───────────────────────────────────────────────────────────────────
-function Toggle({ value, onChange, label }) {
+function Toggle({ value, onChange, label, disabled = false }) {
   return (
-    <button type="button" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}
-      style={{ width: 51, height: 30, borderRadius: 15, flexShrink: 0, padding: 0, border: "none", background: value ? "#34d399" : "rgba(255,255,255,0.18)", position: "relative", cursor: "pointer", transition: "background 0.22s" }}>
+    <button type="button" role="switch" aria-checked={value} aria-label={label} disabled={disabled} onClick={() => onChange(!value)}
+      style={{ width: 51, height: 30, borderRadius: 15, flexShrink: 0, padding: 0, border: "none", background: value ? "#34d399" : "rgba(255,255,255,0.18)", position: "relative", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.45 : 1, transition: "background 0.22s" }}>
       <span style={{ position: "absolute", top: 3, left: value ? 24 : 3, width: 24, height: 24, borderRadius: 14, background: "#fff", transition: "left 0.22s", boxShadow: "0 2px 6px rgba(0,0,0,0.35)" }} />
     </button>
   );
@@ -98,6 +98,9 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   // precio, `isPaid` sigue en falso para no publicar un evento de pago a $0).
   const [pagoSinValor, setPagoSinValor] = useState(false);
   const [showCap,     setShowCap]     = useState(false);
+  const [orgAbierto,  setOrgAbierto]  = useState(false);
+  const [orgCampo,    setOrgCampo]    = useState(null); // fila que se está escribiendo
+  const orgRef = useRef(null);
   const [fontMenu,    setFontMenu]    = useState(false);
   const [showColor,   setShowColor]   = useState(false);
   // Color que da la portada actual. Se guarda aparte del elegido para poder
@@ -138,6 +141,17 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
 
   const locLabel  = draft.location && draft.address && !draft.address.startsWith(draft.location) ? `${draft.location} · ${draft.address}` : (draft.address || draft.location || "");
   const capVal    = draft.capacityNum;
+  const conCupo   = Number(capVal) > 0; // la lista de espera solo existe con un tope
+  const conEspera = conCupo && Boolean(draft.waitlistEnabled);
+  // Menú "Organizador": un dato por fila; la elegida se vuelve campo.
+  const orgNombre    = draft.organizerName?.trim() || user?.name || "";
+  const redesPuestas = SOCIALS.filter(r => socialUrl(r.key, draft.socials?.[r.key]));
+  const camposOrg = [
+    { key: "nombre", label: "Nombre", icon: <I.Capacity />, valor: draft.organizerName || "",
+      pista: user?.name || "Nombre del organizador", poner: v => up("organizerName", v) },
+    ...SOCIALS.map(r => ({ key: r.key, red: r.key, label: r.label, icon: r.icon(20), valor: draft.socials?.[r.key] || "", pista: r.placeholder,
+      poner: v => setDraft(p => ({ ...p, socials: { ...(p.socials || {}), [r.key]: v } })) })),
+  ];
   const capLabel  = (capVal && Number(capVal) > 0) ? `${Number(capVal).toLocaleString(getLocale())} personas` : "Ilimitada";
   // El servidor y el paso siguiente (Builder) leen `isPaid`; este formulario
   // usaba solo `priceType`, y un precio puesto aquí se publicaba como gratis.
@@ -171,6 +185,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   useEffect(() => { if (showDesc && !tactil) descRef.current?.focus({ preventScroll: true }); }, [showDesc, tactil]);
   // Capacidad: con ratón se escribe directo. En táctil la ventana trae su
   // propio teclado de números, porque el del sistema desplazaba la página.
+  // En táctil no se enfoca solo: el teclado desplazaría la página.
+  useEffect(() => { if (orgCampo && !tactil) orgRef.current?.focus({ preventScroll: true }); }, [orgCampo, tactil]);
   useEffect(() => { if (showCap && !tactil) capRef.current?.focus({ preventScroll: true }); }, [showCap, tactil]);
 
   // Precio: el interruptor pasa de gratis a de pago y el valor se escribe en la
@@ -376,7 +392,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
     setErr("");
     // Sin día de fin, el evento termina el mismo día y sin hora de cierre.
     const fin = draft.endDate ? {} : { endDate: draft.startDate, endTime: "" };
-    onDone({ ...draft, ...fin, capacity: draft.capacityNum ? String(draft.capacityNum) : "" });
+    onDone({ ...draft, ...fin, capacity: draft.capacityNum ? String(draft.capacityNum) : "", waitlistEnabled: conEspera });
   }
 
   const cardStyle = { background: CARD, border: BORDER, borderRadius: RADIUS, overflow: "hidden", marginBottom: 12 };
@@ -711,33 +727,50 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
           </div>
 
           {/* ── Entradas ── */}
-          {/* ── Organizador: nombre visible y redes. En la página del evento el
-              nombre va a la izquierda y los logos de sus redes a la derecha. ── */}
-          <p style={{ fontSize: 13, fontWeight: 600, color: SUB, marginBottom: 8, paddingLeft: 4 }}>Organizador</p>
+          {/* ── Organizador: menú desplegable. Se abre en la página, se toca un
+              dato (nombre o una red) y esa fila pasa a ser el campo. ── */}
           <div style={cardStyle}>
-            <label className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 18px", ...rowDivider }}>
-              <span style={{ color: SUB }}><I.Capacity /></span>
-              <input type="text" value={draft.organizerName || ""} maxLength={60}
-                onChange={e => up("organizerName", e.target.value)}
-                placeholder={user?.name ? `${user.name} (tu nombre)` : "Nombre del organizador"}
-                aria-label="Nombre del organizador"
-                style={{ flex: 1, minWidth: 0, height: 44, background: "none", border: "none", outline: "none", color: TEXT, fontSize: 16, fontFamily: "inherit", caretColor: ACCENT }} />
-            </label>
-            {SOCIALS.map((red, i) => {
-              const valor = draft.socials?.[red.key] || "";
-              const invalido = valor.trim() && !socialUrl(red.key, valor);
-              return (
-                <label key={red.key} className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 18px", ...(i < SOCIALS.length - 1 ? rowDivider : {}) }}>
-                  <span style={{ color: valor && !invalido ? TEXT : SUB, display: "flex" }} title={red.label}>{red.icon(20)}</span>
-                  <input type="text" value={valor} maxLength={200} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                    onChange={e => setDraft(p => ({ ...p, socials: { ...(p.socials || {}), [red.key]: e.target.value } }))}
-                    placeholder={`${red.label}: ${red.placeholder}`}
-                    aria-label={red.label} aria-invalid={invalido || undefined}
-                    style={{ flex: 1, minWidth: 0, height: 44, background: "none", border: "none", outline: "none", color: invalido ? "#fca5a5" : TEXT, fontSize: 16, fontFamily: "inherit", caretColor: ACCENT }} />
-                  {invalido && <span style={{ fontSize: 12, color: "#fca5a5", flexShrink: 0 }}>Enlace no válido</span>}
-                </label>
-              );
-            })}
+            <button type="button" className="ef-hover-fill" aria-expanded={orgAbierto} onClick={() => { setOrgAbierto(v => !v); setOrgCampo(null); }}
+              style={{ width: "100%", minHeight: 60, display: "flex", alignItems: "center", gap: 14, padding: "8px 18px", background: "none", border: "none", cursor: "pointer", textAlign: "left", color: TEXT, fontFamily: "inherit" }}>
+              <span style={{ color: SUB, display: "flex" }}><I.Capacity /></span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 15 }}>Organizador</span>
+                <span translate={orgNombre ? "no" : undefined} style={{ display: "block", fontSize: 12, color: SUB, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{orgNombre || "Nombre y redes sociales"}</span>
+              </span>
+              {redesPuestas.map(red => <span key={red.key} title={red.label} style={{ display: "flex", color: TEXT }}>{red.icon(17)}</span>)}
+              <Chevron open={orgAbierto} />
+            </button>
+            {orgAbierto && (
+              <div className="ef-menu-in" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+                {camposOrg.map((c, i) => {
+                  const invalido = Boolean(c.red && c.valor.trim() && !socialUrl(c.red, c.valor));
+                  const editando = orgCampo === c.key;
+                  const fila = { width: "100%", boxSizing: "border-box", height: 56, display: "flex", alignItems: "center", gap: 14, padding: "0 18px", ...(i < camposOrg.length - 1 ? rowDivider : {}) };
+                  const icono = <span style={{ color: c.valor && !invalido ? TEXT : SUB, display: "flex" }}>{c.icon}</span>;
+                  return editando ? (
+                    <label key={c.key} className="ef-fila" style={fila}>
+                      {icono}
+                      <input ref={orgRef} type="text" value={c.valor} maxLength={c.red ? 200 : 60}
+                        {...(c.red ? { inputMode: "url", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})}
+                        onChange={e => c.poner(e.target.value)}
+                        onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); setOrgCampo(null); } }}
+                        placeholder={c.pista} aria-label={c.label} aria-invalid={invalido || undefined}
+                        style={{ flex: 1, minWidth: 0, height: 44, background: "none", border: "none", outline: "none", color: invalido ? "#fca5a5" : TEXT, fontSize: 16, fontFamily: "inherit", caretColor: ACCENT }} />
+                      {invalido && <span style={{ fontSize: 12, color: "#fca5a5", flexShrink: 0 }}>Enlace no válido</span>}
+                    </label>
+                  ) : (
+                    <button key={c.key} type="button" className="ef-hover-fill" onClick={() => setOrgCampo(c.key)}
+                      style={{ ...fila, background: "none", borderTop: "none", borderLeft: "none", borderRight: "none", ...(i < camposOrg.length - 1 ? {} : { borderBottom: "none" }), cursor: "pointer", textAlign: "left", color: TEXT, fontFamily: "inherit", fontSize: 15 }}>
+                      {icono}
+                      <span style={{ flexShrink: 0 }}>{c.label}</span>
+                      <span translate={c.valor && !invalido ? "no" : undefined} style={{ flex: 1, minWidth: 0, textAlign: "right", color: invalido ? "#fca5a5" : SUB, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {invalido ? "Enlace no válido" : c.valor || "Agregar"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <p style={{ fontSize: 13, fontWeight: 600, color: SUB, marginBottom: 8, paddingLeft: 4 }}>Entradas</p>
@@ -830,7 +863,10 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", ...rowDivider, textAlign: "left" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "15px 18px" }}>
                 <span style={{ color: SUB }}><I.Capacity /></span>
-                <span style={{ flex: 1, fontSize: 15, color: TEXT, textAlign: "left" }}>Capacidad</span>
+                <span style={{ flex: 1, fontSize: 15, color: TEXT, textAlign: "left" }}>
+                  Capacidad
+                  {conEspera && <span style={{ display: "block", fontSize: 12, color: SUB, marginTop: 2 }}>Con lista de espera</span>}
+                </span>
                 <span style={{ fontSize: 15, color: (capVal && Number(capVal) > 0) ? ACCENT : SUB, fontWeight: (capVal && Number(capVal) > 0) ? 600 : 400, display: "flex", alignItems: "center", gap: 4 }}>
                   {capLabel} <I.ChevronsUD />
                 </span>
@@ -914,6 +950,13 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               </button>
             </div>
           )}
+          <div className="glass-pop-fila">
+            <span>
+              Lista de espera
+              <small>{conCupo ? "Si se llena, pueden apuntarse" : "Elige primero un número"}</small>
+            </span>
+            <Toggle label="Lista de espera" value={conEspera} disabled={!conCupo} onChange={v => up("waitlistEnabled", v)} />
+          </div>
         </GlassPopover>
       )}
 

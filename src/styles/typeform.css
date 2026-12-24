@@ -332,6 +332,10 @@ body::after {
   color: #fff; caret-color: var(--tf-accent); font: inherit; font-size: 18px;
 }
 .glass-pop-ops { display: flex; gap: 6px; }
+/* Fila con interruptor dentro de la ventana (lista de espera). */
+.glass-pop-fila { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); font-size: 15px; }
+.glass-pop-fila > span { flex: 1; min-width: 0; }
+.glass-pop-fila small { display: block; margin-top: 2px; font-size: 12px; color: rgba(229, 238, 255, 0.64); }
 /* Teclado propio de números (táctil): sin el del sistema la página no se mueve. */
 .glass-pop-teclas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
 .glass-pop-teclas button {

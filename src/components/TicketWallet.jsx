@@ -195,13 +195,13 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
                     </div>
 
                     <div style={{ position: "relative", width: "min(250px, 70%)", margin: "14px auto 6px", aspectRatio: "1 / 1" }}>
-                      <img src={qrUrlFor(t.id, 600)} alt={pendiente ? "QR pendiente de aprobación" : "Código QR de acceso"}
+                      <img src={qrUrlFor(t.id, 600)} alt={t.waitlist ? "En lista de espera" : pendiente ? "QR pendiente de aprobación" : "Código QR de acceso"}
                         style={{ width: "100%", height: "100%", display: "block", opacity: t.used ? 0.22 : pendiente ? 0.3 : 1, filter: pendiente ? "blur(5px)" : "none" }} />
                       {(t.used || pendiente) && (
                         <span style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 16px", borderRadius: 999, background: "#f1f2f4", color: "#0b0b0d", fontSize: 14.5, fontWeight: 600, boxShadow: "0 4px 14px rgba(0,0,0,0.12)" }}>
                           {t.used
                             ? <><svg width={18} height={18} viewBox="0 0 24 24" fill="#0b0b0d" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8 12.5 2.7 2.7L16 9.8" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></svg>Ya escaneada</>
-                            : <>Pendiente de aprobación</>}
+                            : t.waitlist ? <>En lista de espera</> : <>Pendiente de aprobación</>}
                         </span>
                       )}
                     </div>

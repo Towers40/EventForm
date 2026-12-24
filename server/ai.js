@@ -236,7 +236,7 @@ export async function buildLearningContext(db, hostId) {
     const ids = own.map((r) => r.id);
     const rows = await seguro(db.execute({
       sql: `SELECT event_id, COUNT(*) AS n FROM registrations
-            WHERE cancelled = 0 AND payment_status != 'pending'
+            WHERE cancelled = 0 AND waitlist = 0 AND payment_status != 'pending'
               AND event_id IN (${ids.map(() => "?").join(",")}) GROUP BY event_id`,
       args: ids,
     }));

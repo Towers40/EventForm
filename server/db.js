@@ -205,6 +205,9 @@ export async function initDb() {
     // consentimiento, Decreto 1377 de 2013): cuándo y qué versión.
     ["users", "terms_accepted_at", "INTEGER"],
     ["users", "terms_version", "TEXT"],
+    // Lista de espera: 1 = se apuntó con el evento lleno. No ocupa cupo ni sale
+    // entre los inscritos; al recibir cupo pasa a 0 (promoverEspera).
+    ["registrations", "waitlist", "INTEGER NOT NULL DEFAULT 0"],
     // Versión de la política que aceptó cada asistente al inscribirse.
     ["registrations", "policy_version", "TEXT"],
     // Contador anónimo de visitas a la página pública (embudo del Dashboard).

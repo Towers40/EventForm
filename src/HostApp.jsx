@@ -309,9 +309,14 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
     if (!apiOn || !token) return;
     const ids = new Set(Array.isArray(ticketIds) ? ticketIds : [ticketIds]);
     // Optimista: el anfitrión ve el cambio al instante y el servidor confirma.
+    // Quien estaba en la lista de espera pasa a los inscritos.
     setEvents((p) => p.map((e) => e.id !== eventId ? e : {
       ...e,
-      registrations: (e.registrations || []).map((r) => ids.has(r.id) ? { ...r, approved } : r),
+      registrations: [
+        ...(approved ? (e.waitlist || []).filter((r) => ids.has(r.id)).map((r) => ({ ...r, approved, waitlist: false })) : []),
+        ...(e.registrations || []).map((r) => ids.has(r.id) ? { ...r, approved } : r),
+      ],
+      waitlist: (e.waitlist || []).filter((r) => !(approved && ids.has(r.id))),
     }));
     try {
       await api.setRegistrationApproval(token, eventId, [...ids], approved);
@@ -690,7 +695,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
         setVResult({ s: "used", ticketId, event: ev, reg, participant });
       } else if (res.status === "pending") {
         // Entrada real pero sin aprobar: no da acceso todavía.
-        setVResult({ s: "pending", ticketId, event: ev, reg, participant });
+        setVResult({ s: "pending", espera: Boolean(res.waitlist), ticketId, event: ev, reg, participant });
       } else {
         // nf / cancelled
         setVResult({ s: "nf", ticketId });
@@ -1904,10 +1909,15 @@ function Validate({ event, scopeLabel, code, setCode, result, onCheck, onScan, o
           >
             {ok && <><Glyph icon={IcoCheck} stroke={3} />CHECK-IN EXITOSO — ACCESO CONCEDIDO</>}
             {result.s === "used" && <><Glyph icon={IcoAlert} stroke={2.6} />BOLETO YA UTILIZADO — ACCESO DENEGADO</>}
-            {pending && <><Glyph icon={IcoHourglass} stroke={2.6} />SUJETO A APROBACIÓN — ACCESO DENEGADO</>}
+            {pending && <><Glyph icon={IcoHourglass} stroke={2.6} />{result.espera ? "EN LISTA DE ESPERA — ACCESO DENEGADO" : "SUJETO A APROBACIÓN — ACCESO DENEGADO"}</>}
             {result.s === "nf" && <><Glyph icon={IcoX} stroke={3} />BOLETO NO ENCONTRADO</>}
           </div>
-          {pending && (
+          {pending && result.espera && (
+            <p style={{ fontSize: 13, color: "rgba(229,238,255,0.7)", margin: "-6px 0 16px", lineHeight: 1.5 }}>
+              Aún no tiene cupo. Puedes dárselo desde Inscritos, en "En espera".
+            </p>
+          )}
+          {pending && !result.espera && (
             <p style={{ fontSize: 13, color: "rgba(229,238,255,0.7)", margin: "-6px 0 16px", lineHeight: 1.5 }}>
               Esta inscripción está pendiente de aprobación. Apruébala en
               <strong style={{ color: "#fbbf24" }}> Inscritos</strong> y el QR queda activo al instante.

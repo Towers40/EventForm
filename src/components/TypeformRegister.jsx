@@ -148,7 +148,7 @@ function FieldWidget({ field, value, onChange }) {
   );
 }
 
-export default function TypeformRegister({ event, tintColor, onSubmit, onBack, initialForm = null, prefilledCount = 0 }) {
+export default function TypeformRegister({ event, tintColor, onSubmit, onBack, initialForm = null, prefilledCount = 0, espera = false }) {
   // Con sesión iniciada llega prellenado con los datos de la cuenta: solo hay
   // que revisar y completar lo que falte.
   const [form, setForm] = useState(() => ({ ...(initialForm || {}) }));
@@ -163,7 +163,8 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
   // evento, esto no hace nada.
   useEffect(() => { loadEventFont(event?.fontId); }, [event?.fontId]);
 
-  const soldOut = isSoldOut(event);
+  // `espera`: lleno pero con lista de espera; el formulario sirve para apuntarse.
+  const soldOut = isSoldOut(event) && !espera;
   const tinte = eventTint(tintColor || event?.themeColor);
   // Tope de entradas por persona que fijó el anfitrión (1 si no lo configuró).
   const maxPerUser = Math.max(1, Math.min(Number(event.maxPerUser) || 1, 20));
@@ -186,7 +187,8 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
     try {
       await onSubmit({
         form,
-        quantity,
+        quantity: espera ? 1 : quantity,
+        ...(espera ? { waitlist: true } : {}),
         consentPrivacy: Boolean(form[CONSENT_PRIVACY_ID]),
         consentMarketing: Boolean(form[CONSENT_MARKETING_ID]),
       });
@@ -234,7 +236,7 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
             </button>
           )}
           <h1 style={{ fontSize: 22, fontWeight: 500, color: "#ffffff", margin: 0, lineHeight: 1.2 }}>
-            Inscripción
+            {espera ? "Lista de espera" : "Inscripción"}
           </h1>
           <p translate="no" {...eventFontProps(event.fontId, {
             extraStyle: { fontSize: 14, color: "#8fa3b1", margin: "4px 0 0" },
@@ -248,9 +250,15 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
           </div>
         )}
 
+        {espera && (
+          <p style={{ margin: "0 0 22px", fontSize: 14, color: "rgba(229,238,255,0.78)", lineHeight: 1.5 }}>
+            El evento está lleno. Si se libera un cupo, te llega tu entrada por correo.
+          </p>
+        )}
+
         <form onSubmit={handleSubmit} noValidate>
           {/* Cuántas entradas — solo si el anfitrión permite más de una */}
-          {maxPerUser > 1 && (
+          {maxPerUser > 1 && !espera && (
             <div style={{ marginBottom: 24, padding: "16px 18px", background: "rgba(52,211,153,0.08)", border: "1px solid rgba(52,211,153,0.22)", borderRadius: 14 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <div style={{ flex: 1 }}>
@@ -369,7 +377,7 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
               letterSpacing: "-0.01em",
             }}
           >
-            {submitting ? "Registrando…" : "Registrarme →"}
+            {submitting ? "Registrando…" : espera ? "Unirme a la lista de espera" : "Registrarme →"}
           </button>
         </form>
       </div>

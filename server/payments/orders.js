@@ -37,7 +37,7 @@ export async function releaseExpiredHolds(eventId, tx = db) {
 export async function countOccupied(eventId, tx = db) {
   const { rows } = await tx.execute({
     sql: `SELECT COUNT(*) AS c FROM registrations
-          WHERE event_id = ? AND cancelled = 0 AND resale_status != 'listed'`,
+          WHERE event_id = ? AND cancelled = 0 AND waitlist = 0 AND resale_status != 'listed'`,
     args: [eventId],
   });
   return Number(rows[0]?.c || 0);
@@ -70,7 +70,7 @@ export async function createOrder({ event, form, quantity, consentPrivacy, conse
   if (buyerEmail && maxPerUser > 1) {
     const { rows } = await db.execute({
       sql: `SELECT COUNT(*) AS c FROM registrations
-            WHERE event_id = ? AND cancelled = 0 AND lower(email) = ? AND resale_status != 'listed'`,
+            WHERE event_id = ? AND cancelled = 0 AND waitlist = 0 AND lower(email) = ? AND resale_status != 'listed'`,
       args: [event.id, buyerEmail],
     });
     const mias = Number(rows[0]?.c || 0);

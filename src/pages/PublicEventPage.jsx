@@ -5,7 +5,7 @@ import TicketWallet from "../components/TicketWallet.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { api, apiEnabled } from "../lib/api.js";
 import { loadEvents } from "../lib/storage.js";
-import { isSoldOut } from "../lib/capacity.js";
+import { isSoldOut, waitlistOpen, getCapacityMax } from "../lib/capacity.js";
 import { validateRegistrationForm } from "../lib/tickets.js";
 import { prefillFromProfile } from "../../shared/profileFields.js";
 import { eventSocials } from "../lib/socials.jsx";
@@ -199,7 +199,7 @@ export default function PublicEventPage() {
     const localesP = (!token && apiEnabled && localIds.length)
       ? Promise.all(localIds.map(id =>
           api.publicTicket(id)
-            .then(r => ({ id, used: Boolean(r.ticket.used), approved: r.ticket.approved !== false, cancelled: Boolean(r.ticket.cancelled) }))
+            .then(r => ({ id, used: Boolean(r.ticket.used), approved: r.ticket.approved !== false, waitlist: Boolean(r.ticket.waitlist), cancelled: Boolean(r.ticket.cancelled) }))
             .catch(() => null)))
         .then(list => list.filter(Boolean).filter(t => !t.cancelled))
       : Promise.resolve(null);
@@ -232,7 +232,7 @@ export default function PublicEventPage() {
         if (mias.length) {
           // El servidor manda sobre la copia local: es donde vive el estado de
           // aprobación al día.
-          const norm = mias.map(t => ({ id: t.id, used: Boolean(t.used), approved: t.approved !== false }));
+          const norm = mias.map(t => ({ id: t.id, used: Boolean(t.used), approved: t.approved !== false, waitlist: Boolean(t.waitlist) }));
           setReg(norm[0]);
           setRegs(norm.length > 1 ? norm : null);
           try {
@@ -295,6 +295,17 @@ export default function PublicEventPage() {
           throw new Error(ya
             ? `Ya tienes ${ya} entrada${ya === 1 ? "" : "s"} de este evento y el límite es ${tope} por persona.`
             : `Este evento permite un máximo de ${tope} entradas por persona.`);
+        }
+        if (e?.data?.error === "already_waiting") throw new Error("Ese correo ya está en la lista de espera de este evento.");
+        if (e?.data?.error === "sold_out") {
+          const libres = Number(e.data.available) || 0;
+          if (libres > 0) throw new Error(libres === 1 ? "Solo queda 1 entrada." : `Solo quedan ${libres} entradas.`);
+          // Se llenó mientras escribía: la página pasa a "lleno" y, si hay
+          // lista de espera, el mismo formulario sirve para apuntarse.
+          setEvent((p) => ({ ...p, registrationCount: getCapacityMax(p.capacity, p) ?? p.registrationCount }));
+          throw new Error(e.data.waitlist
+            ? "Los cupos se acaban de agotar. Puedes unirte a la lista de espera."
+            : "Las entradas se acaban de agotar.");
         }
         throw e;
       }
@@ -375,7 +386,7 @@ export default function PublicEventPage() {
   };
 
   if (phase === "register") return (
-    <TypeformRegister event={event} tintColor={colorEvento}
+    <TypeformRegister event={event} tintColor={colorEvento} espera={waitlistOpen(event)}
       initialForm={prellenado?.form} prefilledCount={prellenado?.filled.length || 0}
       onSubmit={handleSubmit} onBack={() => setPhase("event")} />
   );
@@ -385,7 +396,7 @@ export default function PublicEventPage() {
     <TicketWallet
       grupo={{ slug, event: { ...event, themeColor: colorEvento || event.themeColor }, items: regs?.length ? regs : (reg ? [reg] : []) }}
       token={token}
-      nota={ticketNuevo ? "Inscripción confirmada" : undefined}
+      nota={reg?.waitlist ? "En lista de espera" : ticketNuevo ? "Inscripción confirmada" : undefined}
       onClose={() => setPhase("event")}
       onVerEvento={() => setPhase("event")}
       onCancelConfirmed={handleCancel} />
@@ -396,7 +407,8 @@ export default function PublicEventPage() {
   const tinte     = eventTint(colorEvento);
   const fuente    = getEventFont(event.fontId);
   const redes       = eventSocials(event);
-  const soldOut     = isSoldOut(event);
+  const espera      = waitlistOpen(event); // lleno, con lista de espera
+  const soldOut     = isSoldOut(event) && !espera;
   const needsAccount = Boolean(event.requireApproval) && !token;
   const esMio = Boolean(token && user?.id && event.hostId === user.id);
   const startP    = parseDateParts(event.startDate);
@@ -533,7 +545,7 @@ export default function PublicEventPage() {
             {reg ? (
               <button onClick={() => setPhase("ticket")} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "#ffffff", color: "#000000", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                 <IcoQr />
-                {(regs?.length || 1) > 1 ? `Ver entradas (${regs.length})` : "Ver entrada"}
+                {reg.waitlist ? "Estás en la lista de espera" : (regs?.length || 1) > 1 ? `Ver entradas (${regs.length})` : "Ver entrada"}
               </button>
             ) : regLoading ? (
               // Aún no se sabe si tiene entrada: placeholder neutro (mismo tamaño
@@ -546,11 +558,20 @@ export default function PublicEventPage() {
             ) : needsAccount ? (
               <>
                 <button onClick={goToLogin} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "var(--tf-accent)", color: "var(--tf-on-accent)", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em" }}>
-                  Inicia sesión para solicitar tu lugar
+                  {espera ? "Inicia sesión para unirte a la lista de espera" : "Inicia sesión para solicitar tu lugar"}
                 </button>
                 <p style={{ margin: "10px 0 0", fontSize: 12.5, color: SUB, textAlign: "center", lineHeight: 1.5 }}>
                   Este evento requiere aprobación del organizador. Necesitas una cuenta
                   para seguir el estado de tu entrada.
+                </p>
+              </>
+            ) : espera ? (
+              <>
+                <button onClick={() => setPhase("register")} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "var(--tf-accent)", color: "var(--tf-on-accent)", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em" }}>
+                  Unirme a la lista de espera
+                </button>
+                <p style={{ margin: "10px 0 0", fontSize: 12.5, color: SUB, textAlign: "center", lineHeight: 1.5 }}>
+                  El evento está lleno. Si se libera un cupo, te llega tu entrada por correo.
                 </p>
               </>
             ) : puedeUnClic ? (

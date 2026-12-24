@@ -79,7 +79,7 @@ export default function MisTicketsView() {
           for (const t of serverTickets || []) {
             byId.set(t.id, {
               slug: t.event?.slug, id: t.id, used: t.used,
-              approved: t.approved !== false,
+              approved: t.approved !== false, waitlist: Boolean(t.waitlist),
               paid: Boolean(t.paid), resale: t.resale || "none",
               event: t.event || { title: "Evento", slug: t.event?.slug },
             });
@@ -109,7 +109,7 @@ export default function MisTicketsView() {
             event = loadEvents().find(e => e.slug === slug) || event;
           }
         } catch { /* usa snapshot si falla */ }
-        byId.set(reg.id, { slug, id: reg.id, used: Boolean(reg.used), approved: reg.approved !== false, event: event || { title: "Evento", slug } });
+        byId.set(reg.id, { slug, id: reg.id, used: Boolean(reg.used), approved: reg.approved !== false, waitlist: Boolean(reg.waitlist), event: event || { title: "Evento", slug } });
       }));
 
       if (stop) return;
@@ -139,7 +139,7 @@ export default function MisTicketsView() {
     for (const t of tickets) {
       const clave = t.slug || t.event?.slug || t.id;
       if (!porEvento.has(clave)) porEvento.set(clave, { key: clave, slug: t.slug, event: t.event, items: [] });
-      porEvento.get(clave).items.push({ id: t.id, used: t.used, approved: t.approved !== false, paid: Boolean(t.paid), resale: t.resale || "none" });
+      porEvento.get(clave).items.push({ id: t.id, used: t.used, approved: t.approved !== false, waitlist: Boolean(t.waitlist), paid: Boolean(t.paid), resale: t.resale || "none" });
     }
     return Array.from(porEvento.values());
   })();
@@ -221,7 +221,7 @@ export default function MisTicketsView() {
                     <div style={{ display: "flex", gap: 6, marginTop: 5, flexWrap: "wrap" }}>
                       <span style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 9px", borderRadius: 100, background: past ? "rgba(220,38,38,0.18)" : "rgba(52,211,153,0.16)", color: past ? "#fca5a5" : "#6ee7b7" }}>{past ? "Pasado" : "Próximo"}</span>
                       {varias && <span style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 9px", borderRadius: 100, background: "rgba(52,211,153,0.2)", color: "#a7f3d0" }}>{items.length} entradas</span>}
-                      {pendientes > 0 && <span style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 9px", borderRadius: 100, background: "rgba(251,191,36,0.16)", color: "#fbbf24" }}>Sujeto a aprobación</span>}
+                      {pendientes > 0 && <span style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 9px", borderRadius: 100, background: "rgba(251,191,36,0.16)", color: "#fbbf24" }}>{items.some(i => i.waitlist) ? "En lista de espera" : "Sujeto a aprobación"}</span>}
                       {usadas > 0 && <span style={{ fontSize: 10.5, fontWeight: 700, padding: "3px 9px", borderRadius: 100, background: "rgba(52,211,153,0.2)", color: "#a7f3d0" }}>{varias ? `${usadas} usada${usadas === 1 ? "" : "s"}` : "QR usado"}</span>}
                     </div>
                   </div>

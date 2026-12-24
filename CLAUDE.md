@@ -113,6 +113,13 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   autorizaciones (versión de la Política, promociones sí/no). Nada de su cuenta
   ni su foto. Lleva el aviso de uso (solo gestionar el evento; promociones solo
   a quien las autorizó), que pide la sección 5 de los Términos.
+* **Lista de espera** (dic 2026): interruptor en la ventana de Capacidad
+  (`waitlistEnabled` en el evento; exige un tope). Quien se apunta es una fila
+  de `registrations` con `waitlist = 1`: no ocupa cupo ni es inscrito, y la API
+  la entrega aparte (`event.waitlist`). **Todo conteo nuevo sobre
+  `registrations` debe llevar `waitlist = 0`.** Cuando se libera un cupo
+  (cancelación, más capacidad, venta reabierta) `promoverEspera` lo da solo al
+  primero de la fila y le manda el correo; "Dar cupo" en Inscritos lo hace a mano.
 * **Editar desde la página pública:** `/e/:slug` muestra "Editar evento" solo a
   su organizador; abre `/app?editar=<id>` (HostApp) y "volver" regresa al evento.
 * **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
@@ -179,6 +186,8 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   valor del precio se escribe ahí mismo. No volver a ponerles ventana. En táctil
   nada enfoca un campo solo (el teclado desplaza la página) y Capacidad usa su
   propio teclado de números.
+  **Organizador** (Crear evento) es un menú desplegable: se elige un dato (nombre
+  o red) y esa fila se vuelve campo.
   En Publicación (Builder) visibilidad y gratis/de pago son botones de vidrio
   gris (`.vidrio-btn`), todos del mismo color; el elegido, con contorno blanco.
 * **Fecha y hora (Crear evento):** `EventDateSheet.jsx`, una hoja con dos mitades

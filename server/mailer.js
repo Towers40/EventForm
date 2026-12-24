@@ -203,6 +203,28 @@ export async function sendApprovalPending(email, name, event) {
   });
 }
 
+// Lista de espera: se apuntó con el evento lleno. Todavía no hay entrada; si se
+// libera un cupo sale sendRegistrationConfirmation con su QR.
+export async function sendWaitlistJoined(email, name, event) {
+  if (!emailEnabled) return;
+  const firstName = (name || "asistente").split(" ")[0];
+  await deliver({
+    to: email,
+    subject: `Estás en la lista de espera de ${event.title} — Scan In`,
+    text: `¡Hola ${firstName}! ${event.title} está lleno y quedaste en la lista de espera.\n\nTodavía no tienes una entrada. Si se libera un cupo te llega por correo, por orden de llegada. Si ya no puedes ir, sal de la lista desde la página del evento.`,
+    html: emailLayout(`
+      <h2 style="color:#0d1b2a;font-size:20px;font-weight:700;margin:0 0 12px">¡Hola ${firstName}! Estás en la lista de espera</h2>
+      <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0 0 24px">
+        <strong>${event.title}</strong> está lleno. <strong>Todavía no tienes una entrada</strong>, pero guardamos tu lugar en la fila.
+      </p>
+      <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0">
+        Si se libera un cupo te avisamos por correo, por orden de llegada. Si ya no puedes ir,
+        sal de la lista desde la página del evento y le das el turno a otra persona.
+      </p>
+    `),
+  });
+}
+
 export async function sendPasswordResetCode(email, name, code) {
   if (!emailEnabled) return;
   const firstName = (name || "usuario").split(" ")[0];

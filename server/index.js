@@ -46,7 +46,7 @@ import {
   signToken,
   verifyPassword,
 } from "./auth.js";
-import { emailEnabled, sendVerificationCode, sendPasswordResetCode, sendRegistrationConfirmation, sendApprovalPending } from "./mailer.js";
+import { emailEnabled, sendVerificationCode, sendPasswordResetCode, sendRegistrationConfirmation, sendApprovalPending, sendWaitlistJoined } from "./mailer.js";
 import { capacityMaxOf, startIsPast } from "./capacity.js";
 import { getPaymentProvider, paymentsEnabled, PAYMENT_STATUS, REG_PAYMENT, PaymentError, computeOrder } from "./payments/index.js";
 import {
@@ -230,21 +230,67 @@ async function getRegsForEvent(eventId) {
           AND payment_status != 'pending' ORDER BY created_at DESC`,
     args: [eventId],
   });
-  return rows.map((r) => ({
-    id: r.ticket_id, eventId: r.event_id, data: JSON.parse(r.payload),
-    ts: r.created_at, used: Boolean(r.used), checkedInAt: r.checked_in_at,
-    consentPrivacy: Boolean(r.consent_privacy), consentMarketing: Boolean(r.consent_marketing),
-    // Versión de la Política que aceptó: el organizador (Responsable) debe
-    // poder probar la autorización de cada titular.
-    policyVersion: r.policy_version || null,
-    approved: r.approved == null ? true : Boolean(r.approved),
-    email: r.email || null,
-  }));
+  return repartirRegs(rows);
+}
+
+const mapReg = (r) => ({
+  id: r.ticket_id, eventId: r.event_id, data: JSON.parse(r.payload),
+  ts: r.created_at, used: Boolean(r.used), checkedInAt: r.checked_in_at,
+  consentPrivacy: Boolean(r.consent_privacy), consentMarketing: Boolean(r.consent_marketing),
+  // Versión de la Política que aceptó: el organizador (Responsable) debe
+  // poder probar la autorización de cada titular.
+  policyVersion: r.policy_version || null,
+  approved: r.approved == null ? true : Boolean(r.approved),
+  email: r.email || null,
+});
+
+// La lista de espera va APARTE de los inscritos: así no altera ninguna cifra
+// (cupos, Dashboard, asistencia). La fila, en orden de llegada.
+function repartirRegs(rows) {
+  return {
+    registrations: rows.filter((r) => !r.waitlist).map(mapReg),
+    waitlist: rows.filter((r) => r.waitlist).reverse().map((r) => ({ ...mapReg(r), waitlist: true })),
+  };
 }
 
 async function attachRegs(ev) {
-  ev.registrations = await getRegsForEvent(ev.id);
-  return ev;
+  return Object.assign(ev, await getRegsForEvent(ev.id));
+}
+
+/**
+ * Pasa los cupos libres a quienes esperan, por orden de llegada, y les manda su
+ * entrada (o el aviso de "por aprobar" si el evento lo requiere). Se llama
+ * cuando puede haberse liberado un cupo: cancelación, más capacidad, venta
+ * reabierta. Es UNA sentencia: dos cancelaciones a la vez no dan el mismo cupo.
+ */
+async function promoverEspera(eventId) {
+  try {
+    const { rows: evRows } = await db.execute({ sql: "SELECT * FROM events WHERE id = ?", args: [eventId] });
+    if (!evRows[0]) return;
+    const ev = parseEvent(evRows[0]);
+    if (ev.manualSoldOut || startIsPast(ev, { graceMin: 0 })) return;
+    const max = capacityMaxOf(ev);
+    const limite = max == null ? "-1"
+      : `(SELECT max(0, ? - COUNT(*)) FROM registrations WHERE event_id = ? AND cancelled = 0 AND waitlist = 0 AND resale_status != 'listed')`;
+    const { rows } = await db.execute({
+      sql: `UPDATE registrations SET waitlist = 0, approved = ? WHERE id IN (
+              SELECT id FROM registrations WHERE event_id = ? AND waitlist = 1 AND cancelled = 0
+              ORDER BY created_at, rowid LIMIT ${limite}) RETURNING ticket_id, email, payload`,
+      args: [ev.requireApproval ? 0 : 1, eventId, ...(max == null ? [] : [max, eventId])],
+    });
+    if (!emailEnabled) return;
+    const nameField = (ev.fields || []).find(f => f.type === "text" && /nombre/i.test(f.label));
+    for (const r of rows) {
+      if (!r.email) continue;
+      let data = {};
+      try { data = JSON.parse(r.payload) || {}; } catch { /* payload ilegible */ }
+      const nombre = nameField ? data[nameField.id] : null;
+      try {
+        if (ev.requireApproval) await sendApprovalPending(r.email, nombre, ev);
+        else await sendRegistrationConfirmation(r.email, nombre, r.ticket_id, ev);
+      } catch (e) { console.error("[espera] correo no enviado:", e?.message); }
+    }
+  } catch (e) { console.error("[espera] no se pudo repartir cupos:", e?.message); }
 }
 
 /**
@@ -487,7 +533,7 @@ app.get("/api/auth/my-tickets", requireDb, authMiddleware, async (req, res) => {
     // sin esa columna, recae en el escaneo del payload (no pierde trazabilidad).
     const { rows } = await db.execute({
       sql: `SELECT r.ticket_id, r.payload AS reg_payload, r.used, r.checked_in_at, r.created_at,
-                   r.email AS reg_email, r.approved, r.resale_status, r.payment_status,
+                   r.email AS reg_email, r.approved, r.waitlist, r.resale_status, r.payment_status,
                    e.slug, e.payload AS event_payload, e.manual_sold_out
             FROM registrations r
             JOIN events e ON e.id = r.event_id
@@ -516,6 +562,7 @@ app.get("/api/auth/my-tickets", requireDb, authMiddleware, async (req, res) => {
         id: row.ticket_id,
         used: Boolean(row.used),
         approved: row.approved == null ? true : Boolean(row.approved),
+        waitlist: Boolean(row.waitlist),
         requireApproval: Boolean(ev.requireApproval),
         // Reventa: solo tiene sentido ofrecer una entrada que se pagó.
         resale: row.resale_status || "none",
@@ -633,7 +680,7 @@ app.get("/api/public/events/:slug", requireDb, async (req, res) => {
 
     // Aforo, reventa, organizador y caras de quienes van, en UN solo viaje.
     const [ocupRes, resaleRes, hostRes, carasRes] = await db.batch([
-      { sql: `SELECT COUNT(*) AS c FROM registrations WHERE event_id = ? AND cancelled = 0 AND resale_status != 'listed'`, args: [ev.id] },
+      { sql: `SELECT COUNT(*) AS c FROM registrations WHERE event_id = ? AND cancelled = 0 AND waitlist = 0 AND resale_status != 'listed'`, args: [ev.id] },
       { sql: `SELECT COUNT(*) AS c FROM registrations WHERE event_id = ? AND resale_status = 'listed' AND cancelled = 0`, args: [ev.id] },
       { sql: "SELECT name, email, avatar FROM users WHERE id = ?", args: [ev.hostId] },
       // Mismas cuatro caras que en Descubrir (ver parseAttendeePreview).
@@ -644,7 +691,7 @@ app.get("/api/public/events/:slug", requireDb, async (req, res) => {
                        t.created_at AS created_at
                   FROM (SELECT r2.email AS email, r2.created_at AS created_at
                           FROM registrations r2
-                         WHERE r2.event_id = ? AND r2.cancelled = 0
+                         WHERE r2.event_id = ? AND r2.cancelled = 0 AND r2.waitlist = 0
                            AND r2.payment_status != 'pending'
                            AND r2.resale_status != 'listed'
                          ORDER BY r2.created_at ASC LIMIT 16) t
@@ -672,10 +719,11 @@ app.get("/api/public/events/:slug", requireDb, async (req, res) => {
 
 app.patch("/api/public/registrations/:ticketId/cancel", requireDb, async (req, res) => {
   try {
-    const { rows } = await db.execute({ sql: "SELECT id, cancelled FROM registrations WHERE ticket_id = ?", args: [req.params.ticketId] });
+    const { rows } = await db.execute({ sql: "SELECT id, event_id, cancelled, waitlist FROM registrations WHERE ticket_id = ?", args: [req.params.ticketId] });
     if (!rows[0]) return res.status(404).json({ error: "Registro no encontrado" });
     if (rows[0].cancelled) return res.json({ ok: true, already: true });
     await db.execute({ sql: "UPDATE registrations SET cancelled = 1 WHERE ticket_id = ?", args: [req.params.ticketId] });
+    if (!rows[0].waitlist) await promoverEspera(rows[0].event_id);
     res.json({ ok: true });
   } catch (e) { serverError(res, e); }
 });
@@ -685,7 +733,7 @@ app.get("/api/public/tickets/:ticketId", requireDb, async (req, res) => {
   try {
     const tid = String(req.params.ticketId || "").trim().toUpperCase();
     const { rows } = await db.execute({
-      sql: `SELECT r.ticket_id, r.used, r.checked_in_at, r.cancelled, r.approved, e.slug, e.payload AS event_payload
+      sql: `SELECT r.ticket_id, r.used, r.checked_in_at, r.cancelled, r.approved, r.waitlist, e.slug, e.payload AS event_payload
             FROM registrations r JOIN events e ON e.id = r.event_id
             WHERE r.ticket_id = ?`,
       args: [tid],
@@ -700,6 +748,7 @@ app.get("/api/public/tickets/:ticketId", requireDb, async (req, res) => {
         used: Boolean(row.used),
         cancelled: Boolean(row.cancelled),
         approved: row.approved == null ? true : Boolean(row.approved),
+        waitlist: Boolean(row.waitlist),
         requireApproval: Boolean(ev.requireApproval),
         checkedInAt: row.checked_in_at,
         event: {
@@ -796,22 +845,53 @@ app.post("/api/public/events/:slug/register", requireDb, optionalAuth, async (re
       : (recipientEmail ? String(recipientEmail).trim().toLowerCase() : null);
     if (needsApproval && !recipientEmail) recipientEmail = accountEmail;
 
-    const approved = needsApproval ? 0 : 1;
-    const insertSql = `INSERT INTO registrations (id, event_id, ticket_id, payload, used, checked_in_at, consent_privacy, consent_marketing, created_at, email, approved, policy_version) VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?)`;
+    // Lista de espera: solo si el anfitrión la activó y quien se inscribe lo
+    // pidió. Una entrada por persona. `enEspera` se decide al contar cupos.
+    const conEspera = Boolean(ev.waitlistEnabled) && max != null;
+    const pideEspera = conEspera && req.body?.waitlist === true && wanted === 1;
+    let enEspera = false;
+    const insertSql = `INSERT INTO registrations (id, event_id, ticket_id, payload, used, checked_in_at, consent_privacy, consent_marketing, created_at, email, approved, policy_version, waitlist) VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?, ?, ?, ?, ?)`;
     // Una fila (y un QR) por entrada pedida.
     const ticketIds = Array.from({ length: wanted }, () => "TICKET-" + uid());
     const ticketId = ticketIds[0];
-    const inserts = ticketIds.map((tid) => ({
+    const inserts = () => ticketIds.map((tid) => ({
       sql: insertSql,
-      args: ["R" + uid(), ev.id, tid, JSON.stringify(form), consentPrivacy ? 1 : 0, consentMarketing ? 1 : 0, now, emailNorm, approved, LEGAL_VERSION],
+      args: ["R" + uid(), ev.id, tid, JSON.stringify(form), consentPrivacy ? 1 : 0, consentMarketing ? 1 : 0, now, emailNorm, needsApproval || enEspera ? 0 : 1, LEGAL_VERSION, enEspera ? 1 : 0],
     }));
     // Las entradas en reventa no ocupan cupo (su asiento se está ofreciendo) y
     // las reservas de pago caducadas se liberan antes de contar.
     await releaseExpiredHolds(ev.id);
-    const countSql = "SELECT COUNT(*) AS c FROM registrations WHERE event_id = ? AND cancelled = 0 AND resale_status != 'listed'";
+    const countSql = "SELECT COUNT(*) AS c FROM registrations WHERE event_id = ? AND cancelled = 0 AND waitlist = 0 AND resale_status != 'listed'";
     // Tope por persona: se cuenta por el correo con el que quedan atadas las
     // entradas, que es el mismo cruce que usa "Mis tickets".
-    const mineSql = "SELECT COUNT(*) AS c FROM registrations WHERE event_id = ? AND cancelled = 0 AND lower(email) = ? AND resale_status != 'listed'";
+    const mineSql = "SELECT COUNT(*) AS c FROM registrations WHERE event_id = ? AND cancelled = 0 AND waitlist = 0 AND lower(email) = ? AND resale_status != 'listed'";
+    // Cupo, fila y tope por persona. Devuelve el error a responder o null.
+    const comprobar = async (q) => {
+      if (max != null) {
+        const { rows: cnt } = await q.execute({ sql: countSql, args: [ev.id] });
+        const libres = Math.max(0, max - Number(cnt[0]?.c || 0));
+        // Se comprueba el lote entero: pedir 3 con 2 cupos libres no puede
+        // dejar la mitad dentro.
+        if (wanted > libres) {
+          if (!pideEspera) return { error: "sold_out", available: libres, waitlist: conEspera };
+          enEspera = true;
+          if (emailNorm) {
+            const { rows: ya } = await q.execute({
+              sql: "SELECT 1 FROM registrations WHERE event_id = ? AND cancelled = 0 AND waitlist = 1 AND lower(email) = ? LIMIT 1",
+              args: [ev.id, emailNorm],
+            });
+            if (ya.length) return { error: "already_waiting" };
+          }
+          return null;
+        }
+      }
+      if (emailNorm && maxPerUser > 1) {
+        const { rows: mineRows } = await q.execute({ sql: mineSql, args: [ev.id, emailNorm] });
+        const mine = Number(mineRows[0]?.c || 0);
+        if (mine + wanted > maxPerUser) return { error: "limit_per_user", maxPerUser, already: mine };
+      }
+      return null;
+    };
 
     // Chequeo de cupo + inserción ATÓMICOS (evita sobreventa en simultáneo).
     let useFallback = false;
@@ -822,21 +902,9 @@ app.post("/api/public/events/:slug/register", requireDb, optionalAuth, async (re
 
     if (tx) {
       try {
-        if (max != null) {
-          const { rows: cntRows } = await tx.execute({ sql: countSql, args: [ev.id] });
-          // Se comprueba el lote entero: pedir 3 con 2 cupos libres no puede
-          // dejar la mitad dentro.
-          if (Number(cntRows[0]?.c || 0) + wanted > max) { await tx.rollback(); return res.status(403).json({ error: "sold_out" }); }
-        }
-        if (emailNorm && maxPerUser > 1) {
-          const { rows: mineRows } = await tx.execute({ sql: mineSql, args: [ev.id, emailNorm] });
-          const mine = Number(mineRows[0]?.c || 0);
-          if (mine + wanted > maxPerUser) {
-            await tx.rollback();
-            return res.status(403).json({ error: "limit_per_user", maxPerUser, already: mine });
-          }
-        }
-        for (const ins of inserts) await tx.execute(ins);
+        const fallo = await comprobar(tx);
+        if (fallo) { await tx.rollback(); return res.status(403).json(fallo); }
+        for (const ins of inserts()) await tx.execute(ins);
         await tx.commit();
       } catch (txErr) {
         try { await tx.rollback(); } catch { /* noop */ }
@@ -847,16 +915,9 @@ app.post("/api/public/events/:slug/register", requireDb, optionalAuth, async (re
     }
 
     if (useFallback) {
-      if (max != null) {
-        const { rows: cntRows } = await db.execute({ sql: countSql, args: [ev.id] });
-        if (Number(cntRows[0]?.c || 0) + wanted > max) return res.status(403).json({ error: "sold_out" });
-      }
-      if (emailNorm && maxPerUser > 1) {
-        const { rows: mineRows } = await db.execute({ sql: mineSql, args: [ev.id, emailNorm] });
-        const mine = Number(mineRows[0]?.c || 0);
-        if (mine + wanted > maxPerUser) return res.status(403).json({ error: "limit_per_user", maxPerUser, already: mine });
-      }
-      for (const ins of inserts) await db.execute(ins);
+      const fallo = await comprobar(db);
+      if (fallo) return res.status(403).json(fallo);
+      for (const ins of inserts()) await db.execute(ins);
     }
 
     // Recordar los datos personales de esta inscripción para la próxima (teléfono,
@@ -877,13 +938,14 @@ app.post("/api/public/events/:slug/register", requireDb, optionalAuth, async (re
         // Pendiente de aprobación → aviso sin QR; el correo con la entrada sale
         // al aprobar. Si no requiere aprobación, va una entrada por cada QR.
         // Un solo correo con todos los QR, no uno por entrada.
-        if (needsApproval) await sendApprovalPending(recipientEmail, recipientName, ev);
+        if (enEspera) await sendWaitlistJoined(recipientEmail, recipientName, ev);
+        else if (needsApproval) await sendApprovalPending(recipientEmail, recipientName, ev);
         else await sendRegistrationConfirmation(recipientEmail, recipientName, ticketIds, ev);
       }
       catch (mailErr) { console.error("Error enviando correo de inscripción:", mailErr?.message); }
     }
     const registrations = ticketIds.map((tid) => ({
-      id: tid, eventId: ev.id, data: form, ts: now, used: false, approved: !needsApproval,
+      id: tid, eventId: ev.id, data: form, ts: now, used: false, approved: !needsApproval && !enEspera, waitlist: enEspera,
     }));
     res.status(201).json({
       // `registration` (singular) se mantiene por compatibilidad: es la primera.
@@ -1122,19 +1184,9 @@ app.get("/api/events", requireDb, authMiddleware, async (req, res) => {
               AND event_id IN (${placeholders}) ORDER BY created_at DESC`,
         args: ids,
       });
-      const byEvent = new Map(events.map((e) => [e.id, e]));
-      for (const r of regRows) {
-        const ev = byEvent.get(r.event_id);
-        if (!ev) continue;
-        ev.registrations.push({
-          id: r.ticket_id, eventId: r.event_id, data: JSON.parse(r.payload),
-          ts: r.created_at, used: Boolean(r.used), checkedInAt: r.checked_in_at,
-          consentPrivacy: Boolean(r.consent_privacy), consentMarketing: Boolean(r.consent_marketing),
-          policyVersion: r.policy_version || null,
-          approved: r.approved == null ? true : Boolean(r.approved),
-          email: r.email || null,
-        });
-      }
+      const porEvento = new Map(ids.map((id) => [id, []]));
+      for (const r of regRows) porEvento.get(r.event_id)?.push(r);
+      for (const ev of events) Object.assign(ev, repartirRegs(porEvento.get(ev.id)));
     }
     res.json({ events });
   } catch (e) { serverError(res, e); }
@@ -1167,7 +1219,7 @@ app.post("/api/events", requireDb, authMiddleware, requireRole("host", "super_ad
     const now = Date.now();
     // Las inscripciones viven en su tabla; copiarlas al payload solo lo engorda.
     const data = { ...payload, id, slug };
-    delete data.registrations;
+    delete data.registrations; delete data.waitlist;
     // El id de la sugerencia de IA solo sirve para enlazarla con el evento
     // (abajo, recordOutcome); no forma parte del evento.
     delete data.aiSuggestionId;
@@ -1229,7 +1281,7 @@ app.put("/api/events/:id", requireDb, authMiddleware, async (req, res) => {
     // payload del evento en cada edición: duplicaba datos personales y hacía
     // crecer el payload que se lee en cada visita. Viven solo en su tabla.
     const data = { ...JSON.parse(row.payload), ...payload, id: row.id, slug };
-    delete data.registrations;
+    delete data.registrations; delete data.waitlist;
     delete data.aiSuggestionId;
     delete data.views; delete data.viewsSince; // viven en sus columnas
     
@@ -1239,6 +1291,7 @@ app.put("/api/events/:id", requireDb, authMiddleware, async (req, res) => {
     });
     
     const { rows } = await db.execute({ sql: "SELECT * FROM events WHERE id = ?", args: [row.id] });
+    await promoverEspera(row.id); // por si subió la capacidad
     const ev = await attachRegs(parseEvent(rows[0]));
     ev.publicUrl = `${APP_URL}/e/${ev.slug}`;
     // Un precio o una hora cambiados después de publicar también enseñan.
@@ -1258,6 +1311,7 @@ app.patch("/api/events/:id/sold-out", requireDb, authMiddleware, async (req, res
     if (req.user.role !== "super_admin" && row.host_id !== req.user.sub) return res.status(403).json({ error: "Sin permiso" });
     const v = req.body.manualSoldOut ? 1 : 0;
     await db.execute({ sql: "UPDATE events SET manual_sold_out = ?, updated_at = ? WHERE id = ?", args: [v, Date.now(), req.params.id] });
+    if (!v) await promoverEspera(req.params.id);
     const { rows } = await db.execute({ sql: "SELECT * FROM events WHERE id = ?", args: [req.params.id] });
     const ev = await attachRegs(parseEvent(rows[0]));
     ev.manualSoldOut = Boolean(v);
@@ -1297,7 +1351,7 @@ app.post("/api/events/:id/check-in", requireDb, authMiddleware, async (req, res)
     }
     // Pendiente de aprobación → el QR no da acceso todavía.
     if (regRow.approved != null && !regRow.approved) {
-      return res.json({ status: "pending", reg: { id: regRow.ticket_id, data: JSON.parse(regRow.payload) } });
+      return res.json({ status: "pending", waitlist: Boolean(regRow.waitlist), reg: { id: regRow.ticket_id, data: JSON.parse(regRow.payload) } });
     }
     if (regRow.used) return res.json({ status: "used", reg: { id: regRow.ticket_id, data: JSON.parse(regRow.payload), checkedInAt: regRow.checked_in_at } });
     const checkedInAt = Date.now();
@@ -1330,8 +1384,8 @@ app.patch("/api/events/:id/registrations/approval", requireDb, authMiddleware, a
     // Solo las que cambian de verdad disparan correo.
     const nuevas = regs.filter(r => (r.approved == null ? true : Boolean(r.approved)) !== Boolean(approved));
     await db.execute({
-      sql: `UPDATE registrations SET approved = ? WHERE event_id = ? AND ticket_id IN (${placeholders})`,
-      args: [approved, req.params.id, ...ids],
+      sql: `UPDATE registrations SET approved = ?, waitlist = CASE WHEN ? = 1 THEN 0 ELSE waitlist END WHERE event_id = ? AND ticket_id IN (${placeholders})`,
+      args: [approved, approved, req.params.id, ...ids],
     });
 
     if (approved && nuevas.length && emailEnabled) {
@@ -1377,7 +1431,7 @@ app.patch("/api/events/:id/registrations/:ticketId/approval", requireDb, authMid
 
     const approved = req.body?.approved === false ? 0 : 1;
     const wasApproved = regRow.approved == null ? true : Boolean(regRow.approved);
-    await db.execute({ sql: "UPDATE registrations SET approved = ? WHERE id = ?", args: [approved, regRow.id] });
+    await db.execute({ sql: "UPDATE registrations SET approved = ?, waitlist = CASE WHEN ? = 1 THEN 0 ELSE waitlist END WHERE id = ?", args: [approved, approved, regRow.id] });
 
     // Solo al pasar de pendiente a aprobado se manda la entrada con el QR.
     if (approved && !wasApproved && emailEnabled) {
@@ -1495,7 +1549,7 @@ app.get("/api/admin/events", requireDb, authMiddleware, requireOwner, async (req
               COALESCE(json_extract(e.payload,'$.startDate'), json_extract(e.payload,'$.date')) AS start_date,
               json_extract(e.payload,'$.city') AS city,
               u.id AS host_id, u.name AS host_name, u.email AS host_email,
-              (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.cancelled = 0) AS regs,
+              (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.cancelled = 0 AND r.waitlist = 0) AS regs,
               (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.cancelled = 0 AND r.used = 1) AS checkins
             FROM events e LEFT JOIN users u ON u.id = e.host_id
             ${filtro}
@@ -1526,15 +1580,8 @@ app.get("/api/admin/events/:id", requireDb, authMiddleware, requireOwner, async 
       sql: `SELECT * FROM registrations WHERE event_id = ? AND cancelled = 0 AND payment_status != 'pending' ORDER BY created_at DESC`,
       args: [ev.id],
     });
-    ev.registrations = regRows.map((r) => ({
-      id: r.ticket_id, eventId: r.event_id, data: JSON.parse(r.payload),
-      ts: r.created_at, used: Boolean(r.used), checkedInAt: r.checked_in_at,
-      consentPrivacy: Boolean(r.consent_privacy), consentMarketing: Boolean(r.consent_marketing),
-      policyVersion: r.policy_version || null,
-      approved: r.approved == null ? true : Boolean(r.approved),
-      email: r.email || null,
-    }));
-    await auditar(req, "view_registrations", "event", ev.id, { title: ev.title || "", count: ev.registrations.length });
+    Object.assign(ev, repartirRegs(regRows));
+    await auditar(req, "view_registrations", "event", ev.id, { title: ev.title || "", count: ev.registrations.length + ev.waitlist.length });
     res.json({ event: ev });
   } catch (e) { serverError(res, e); }
 });
@@ -1673,7 +1720,7 @@ app.get("/api/public/events", requireDb, async (req, res) => {
                    -- está llenando. Es una subconsulta por fila, pero solo por
                    -- las 24 de la página y va por el índice (event_id,cancelled).
                    (SELECT COUNT(*) FROM registrations r
-                     WHERE r.event_id = events.id AND r.cancelled = 0
+                     WHERE r.event_id = events.id AND r.cancelled = 0 AND r.waitlist = 0
                        AND r.payment_status != 'pending') AS attendees,
                    -- Enlace al perfil del organizador desde la tarjeta.
                    events.host_id AS host_id,
@@ -1697,7 +1744,7 @@ app.get("/api/public/events", requireDb, async (req, res) => {
                              t.created_at AS created_at
                         FROM (SELECT r2.email AS email, r2.created_at AS created_at
                                 FROM registrations r2
-                               WHERE r2.event_id = events.id AND r2.cancelled = 0
+                               WHERE r2.event_id = events.id AND r2.cancelled = 0 AND r2.waitlist = 0
                                  AND r2.payment_status != 'pending'
                                  AND r2.resale_status != 'listed'
                                ORDER BY r2.created_at ASC LIMIT 16) t
@@ -1820,7 +1867,7 @@ app.get("/api/public/hosts/:id", requireDb, async (req, res) => {
              CASE WHEN json_extract(payload, '$.headerImage') LIKE 'http%'
                   THEN json_extract(payload, '$.headerImage') END AS header_image,
              (SELECT COUNT(*) FROM registrations r
-               WHERE r.event_id = events.id AND r.cancelled = 0
+               WHERE r.event_id = events.id AND r.cancelled = 0 AND r.waitlist = 0
                  AND r.payment_status != 'pending') AS attendees,
              -- Las mismas caras que en Descubrir: sin esto, aquí las tarjetas
              -- salían con el contador pelado y se veían de otra familia.
@@ -1831,7 +1878,7 @@ app.get("/api/public/hosts/:id", requireDb, async (req, res) => {
                        t.created_at AS created_at
                   FROM (SELECT r2.email AS email, r2.created_at AS created_at
                           FROM registrations r2
-                         WHERE r2.event_id = events.id AND r2.cancelled = 0
+                         WHERE r2.event_id = events.id AND r2.cancelled = 0 AND r2.waitlist = 0
                            AND r2.payment_status != 'pending'
                            AND r2.resale_status != 'listed'
                          ORDER BY r2.created_at ASC LIMIT 16) t

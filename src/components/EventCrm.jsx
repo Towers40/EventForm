@@ -101,7 +101,7 @@ function DetallePersona({ event, grupo }) {
           <Fragment key={i.id}>
             <dt style={{ fontFamily: "monospace", fontSize: 12 }} translate="no">{i.id}</dt>
             <dd>
-              {i.approved === false ? "Por aprobar" : i.used ? (i.checkedInAt ? `Ingresó · ${fechaHora(i.checkedInAt)}` : "Ingresó") : "Aún no ingresa"}
+              {i.waitlist ? "En lista de espera" : i.approved === false ? "Por aprobar" : i.used ? (i.checkedInAt ? `Ingresó · ${fechaHora(i.checkedInAt)}` : "Ingresó") : "Aún no ingresa"}
               <span style={{ display: "block", fontSize: 12, color: SUB, marginTop: 1 }}>{`Inscrito · ${fechaHora(i.ts)}`}</span>
             </dd>
           </Fragment>
@@ -123,6 +123,7 @@ function DetallePersona({ event, grupo }) {
 // solo consulta y exportación (que avisa con `onExport` para registrarla).
 export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSetApproval, initialFilter = "todos", readOnly = false, onExport }) {
   const regs = event.registrations || [];
+  const enFila = event.waitlist || []; // lista de espera, por orden de llegada
   const checked = regs.filter((r) => r.used).length;
   const needsApproval = Boolean(event.requireApproval);
   const pending = regs.filter((r) => r.approved === false).length;
@@ -133,7 +134,14 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
   const cerrada = isSoldOut(event);
   // Una fila por persona, no por entrada: quien reservó 3 aparecía 3 veces.
   const grupos = groupRegistrations(event, regs);
-  const visibles = filtro === "pendientes" ? grupos.filter((g) => g.pendientes > 0) : grupos;
+  const verFila = filtro === "espera" && enFila.length > 0;
+  const gruposFila = groupRegistrations(event, enFila).reverse();
+  const conAccion = needsApproval || verFila;
+  const darCupo = (ids) => {
+    if (cerrada && !confirm("El evento está lleno. ¿Dar un cupo extra a esta persona?")) return;
+    onSetApproval?.(ids, true);
+  };
+  const visibles = verFila ? gruposFila : filtro === "pendientes" ? grupos.filter((g) => g.pendientes > 0) : grupos;
 
   return (
     <div>
@@ -153,6 +161,11 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
               {cerrada ? "Venta cerrada" : "Venta abierta"}
             </span>
           </p>
+          {enFila.length > 0 && (
+            <p style={{ margin: "8px 0 0", fontSize: 13.5, fontWeight: 600, color: SUB }}>
+              <Glyph icon={IcoHourglass} />{enFila.length === 1 ? "1 persona en lista de espera" : `${enFila.length} personas en lista de espera`}
+            </p>
+          )}
           {needsApproval && (
             <p style={{ margin: "8px 0 0", fontSize: 13.5, fontWeight: 700, color: pending ? "#fbbf24" : "#a7f3d0" }}>
               {pending
@@ -198,14 +211,15 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
         )}
       </div>
 
-      {/* Filtro de aprobación */}
-      {needsApproval && (
+      {/* Filtro: aprobación y lista de espera */}
+      {(needsApproval || enFila.length > 0) && (
         <div className="dash-seg crm-filtro">
           {[
             { key: "todos", label: `Todos (${grupos.length})` },
-            { key: "pendientes", label: `Por aprobar (${grupos.filter(g => g.pendientes > 0).length})` },
+            ...(needsApproval ? [{ key: "pendientes", label: `Por aprobar (${grupos.filter(g => g.pendientes > 0).length})` }] : []),
+            ...(enFila.length ? [{ key: "espera", label: `En espera (${gruposFila.length})` }] : []),
           ].map((f) => (
-            <button key={f.key} type="button" aria-pressed={filtro === f.key} onClick={() => setFiltro(f.key)}>
+            <button key={f.key} type="button" aria-pressed={filtro === f.key || (f.key === "todos" && filtro === "espera" && !verFila)} onClick={() => setFiltro(f.key)}>
               {f.label}
             </button>
           ))}
@@ -214,6 +228,12 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
 
       {/* Recordatorio para el organizador (Responsable del tratamiento,
           Términos §5): para qué puede usar estos datos. */}
+      {verFila && (
+        <p className="crm-aviso">
+          <IcoHourglass size={18} />
+          <span>Van por orden de llegada. Si alguien cancela o subes la capacidad, el cupo pasa solo a la primera persona y le llega su entrada por correo.</span>
+        </p>
+      )}
       {!readOnly && regs.length > 0 && (
         <p className="crm-aviso">
           <IcoShield size={18} />
@@ -226,7 +246,7 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ background: "rgba(255,255,255,0.09)", textAlign: "left" }}>
-                {["Asistente", "Entradas", "Registro", "Ingreso", "Marketing", ...(needsApproval ? ["Aprobación"] : [])].map((h) => (
+                {["Asistente", "Entradas", "Registro", "Ingreso", "Marketing", ...(verFila ? ["Cupo"] : needsApproval ? ["Aprobación"] : [])].map((h) => (
                   <th key={h} style={{ padding: 12, borderBottom: BORDER, color: SUB, fontWeight: 700, fontSize: 12, textTransform: "uppercase", letterSpacing: "0.05em" }}>{h}</th>
                 ))}
               </tr>
@@ -234,7 +254,7 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
             <tbody>
               {visibles.length === 0 ? (
                 <tr>
-                  <td colSpan={needsApproval ? 6 : 5} style={{ padding: 24, textAlign: "center", color: SUB }}>
+                  <td colSpan={conAccion ? 6 : 5} style={{ padding: 24, textAlign: "center", color: SUB }}>
                     {filtro === "pendientes" ? "No hay solicitudes por aprobar" : "Sin inscripciones aún"}
                   </td>
                 </tr>
@@ -273,11 +293,21 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
                           color: g.usadas ? "#34d399" : "#a7f3d0",
                           padding: "4px 10px", borderRadius: 100, fontSize: 11, fontWeight: 700,
                         }}>
-                          {g.usadas === 0 ? "PENDIENTE" : g.usadas === g.total ? "INGRESÓ" : `${g.usadas}/${g.total} INGRESARON`}
+                          {verFila ? "EN ESPERA" : g.usadas === 0 ? "PENDIENTE" : g.usadas === g.total ? "INGRESÓ" : `${g.usadas}/${g.total} INGRESARON`}
                         </span>
                       </td>
                       <td style={{ padding: 12, color: SUB }}>{g.items.some((i) => i.consentMarketing) ? "Sí" : "No"}</td>
-                      {needsApproval && (
+                      {verFila && (
+                        <td style={{ padding: 12, whiteSpace: "nowrap" }}>
+                          {readOnly ? "—" : (
+                            <button type="button" onClick={() => darCupo(ids)}
+                              style={{ padding: "6px 14px", borderRadius: 8, fontSize: 11.5, fontWeight: 800, cursor: "pointer", background: "rgba(52,211,153,0.16)", color: "#a7f3d0", border: "1px solid rgba(52,211,153,0.35)" }}>
+                              Dar cupo
+                            </button>
+                          )}
+                        </td>
+                      )}
+                      {needsApproval && !verFila && (
                         <td style={{ padding: 12, whiteSpace: "nowrap" }}>
                           {readOnly ? (
                             <span style={{ color: g.pendientes > 0 ? "#fbbf24" : "#a7f3d0", fontSize: 11, fontWeight: 700 }}>
@@ -306,7 +336,7 @@ export default function EventCrm({ event, onBack, onToggleSoldOut, onShare, onSe
                     </tr>
                     {abiertaEsta && (
                       <tr className="crm-detalle-fila">
-                        <td colSpan={needsApproval ? 6 : 5}><DetallePersona event={event} grupo={g} /></td>
+                        <td colSpan={conAccion ? 6 : 5}><DetallePersona event={event} grupo={g} /></td>
                       </tr>
                     )}
                     </Fragment>

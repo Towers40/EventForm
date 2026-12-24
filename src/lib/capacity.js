@@ -18,7 +18,14 @@ export function getCapacityMax(capacity, event) {
 }
 
 export function getRegistrationCount(event) {
-  return event?.registrations?.length ?? 0;
+  // La página pública no recibe la lista de inscritos, solo su número.
+  return event?.registrations?.length ?? event?.registrationCount ?? 0;
+}
+
+/** Lleno, pero se puede apuntar a la lista de espera. Con la venta cerrada a
+ *  mano, no: el organizador ya no quiere a nadie más. */
+export function waitlistOpen(event) {
+  return Boolean(event?.waitlistEnabled) && !event?.manualSoldOut && isSoldOut(event);
 }
 
 export function spotsRemaining(event) {
