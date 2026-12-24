@@ -10,6 +10,7 @@ import { qrUrlFor } from "./PendingQr.jsx";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
 import { SHARE_PATHS } from "./ui.jsx";
 import { t } from "../lib/i18n.js";
+import { holderName } from "../../shared/profileFields.js";
 
 // ─── Ticket electrónico a pantalla completa ─────────────────────────────────
 //
@@ -74,6 +75,8 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
 
   const ev = { ...grupo.event, ...(detalle || {}) };
   const actual = items[Math.min(idx, items.length - 1)] || items[0];
+  // A nombre de quién está: lo da el servidor o, recién inscrito, el formulario.
+  const titular = (e) => e?.name || holderName(ev.fields, e?.data);
   const tinte = eventTint(ev.themeColor);
   const pasado = (() => { const d = ev.endDate || ev.startDate || ev.date; return d ? new Date(d + "T23:59:59") < new Date() : false; })();
   const esPago = Boolean(actual?.paid);
@@ -141,7 +144,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
       visible: actual?.approved !== false,
       run: async () => {
         setBusy("pdf");
-        try { await downloadTicketPdf(ev, actual.id, { indice: idx + 1, total: items.length }); }
+        try { await downloadTicketPdf(ev, actual.id, { indice: idx + 1, total: items.length, nombre: titular(actual) }); }
         catch (e) { avisar(e.message || "No se pudo generar el PDF."); }
         finally { setBusy(""); }
       } },
@@ -208,6 +211,12 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
                     <div className="ef-app-font" style={{ fontSize: 12.5, color: "#8b9099", fontFamily: "ui-monospace, Menlo, monospace", letterSpacing: "0.04em" }}>
                       {t.id}{t.resale === "listed" ? " · en reventa" : ""}
                     </div>
+                    {titular(t) && (
+                      <div style={{ marginTop: 12 }}>
+                        <div style={{ fontSize: 12.5, color: "#6b7078" }}>A nombre de</div>
+                        <div translate="no" style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.015em", lineHeight: 1.25, marginTop: 2, overflowWrap: "anywhere" }}>{titular(t)}</div>
+                      </div>
+                    )}
 
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 16, paddingTop: 14, borderTop: "1px dashed #d5d8de", fontSize: 14, fontWeight: 500 }}>
                       <span style={{ textTransform: "capitalize" }}>{fechaLarga(ev.startDate || ev.date)}</span>

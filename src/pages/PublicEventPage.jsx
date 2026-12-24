@@ -199,7 +199,7 @@ export default function PublicEventPage() {
     const localesP = (!token && apiEnabled && localIds.length)
       ? Promise.all(localIds.map(id =>
           api.publicTicket(id)
-            .then(r => ({ id, used: Boolean(r.ticket.used), approved: r.ticket.approved !== false, waitlist: Boolean(r.ticket.waitlist), cancelled: Boolean(r.ticket.cancelled) }))
+            .then(r => ({ id, name: r.ticket.name, used: Boolean(r.ticket.used), approved: r.ticket.approved !== false, waitlist: Boolean(r.ticket.waitlist), cancelled: Boolean(r.ticket.cancelled) }))
             .catch(() => null)))
         .then(list => list.filter(Boolean).filter(t => !t.cancelled))
       : Promise.resolve(null);
@@ -232,7 +232,7 @@ export default function PublicEventPage() {
         if (mias.length) {
           // El servidor manda sobre la copia local: es donde vive el estado de
           // aprobación al día.
-          const norm = mias.map(t => ({ id: t.id, used: Boolean(t.used), approved: t.approved !== false, waitlist: Boolean(t.waitlist) }));
+          const norm = mias.map(t => ({ id: t.id, name: t.name, used: Boolean(t.used), approved: t.approved !== false, waitlist: Boolean(t.waitlist) }));
           setReg(norm[0]);
           setRegs(norm.length > 1 ? norm : null);
           try {

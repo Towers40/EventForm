@@ -53,7 +53,7 @@ export default function TicketPage() {
   // Con los datos del evento, la misma entrada que en "Mis tickets". Aquí no
   // se ofrece cancelar: el enlace es público y no identifica a su dueño.
   if (ev?.slug && !ticket.cancelled) return (
-    <TicketWallet grupo={{ slug: ev.slug, event: ev, items: [{ id, used: Boolean(ticket.used), approved, waitlist: Boolean(ticket.waitlist), paid: false }] }} />
+    <TicketWallet grupo={{ slug: ev.slug, event: ev, items: [{ id, name: ticket.name, used: Boolean(ticket.used), approved, waitlist: Boolean(ticket.waitlist), paid: false }] }} />
   );
 
   return (

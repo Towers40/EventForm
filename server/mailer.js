@@ -110,6 +110,9 @@ export async function sendVerificationCode(email, name, code) {
   });
 }
 
+// El nombre lo escribe quien se inscribe: sin escapar podría meter HTML.
+const escHtml = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 // Acepta una entrada o varias: quien reserva 3 recibe UN correo con los 3 QR,
 // no tres correos sueltos.
 export async function sendRegistrationConfirmation(email, name, ticketIds, event) {
@@ -140,6 +143,7 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
           ${varias ? `<p style="font-size:12px;font-weight:800;color:#0d3b66;letter-spacing:1px;margin:0 0 10px;text-transform:uppercase">Entrada ${i + 1} de ${ids.length}</p>` : ""}
           <img src="${srcs[i]}" alt="QR de acceso" width="180" height="180" style="width:180px;height:180px;border-radius:12px;border:2px solid #0d3b66;background:#fff;display:inline-block"/>
           <p style="font-family:monospace;font-weight:800;font-size:13px;color:#0d3b66;margin:12px 0 4px;letter-spacing:1px">${id}</p>
+          ${name ? `<p style="color:#0d1b2a;font-size:15px;font-weight:700;margin:0 0 4px">A nombre de ${escHtml(name)}</p>` : ""}
           <p style="color:#718096;font-size:12px;margin:0">Presenta este QR en la entrada. Solo permite un ingreso.</p>
         </td></tr>
       </table>`).join("");
@@ -151,12 +155,12 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
       : `Tu entrada para ${event.title} — Scan In`,
     attachments,
     text: `¡Hola ${firstName}, ${varias ? `tus ${ids.length} lugares están confirmados` : "tu lugar está confirmado"}!\n\n`
-      + `Evento: ${event.title}\nFecha: ${dateStr}\nLugar: ${loc}\n\n`
+      + `Evento: ${event.title}\nFecha: ${dateStr}\nLugar: ${loc}\n${name ? `A nombre de: ${name}\n` : ""}\n`
       + `${varias ? "IDs de tus entradas" : "ID de tu entrada"}: ${ids.join(", ")}\n`
       + `Presenta ${varias ? "un código QR por persona" : "el código QR de este correo"} en la entrada. Cada uno permite un solo ingreso.`,
     html: emailLayout(`
       <h2 style="color:#0d1b2a;font-size:20px;font-weight:700;margin:0 0 12px">
-        ¡Hola ${firstName}, ${varias ? `tus ${ids.length} lugares están confirmados` : "tu lugar está confirmado"}!
+        ¡Hola ${escHtml(firstName)}, ${varias ? `tus ${ids.length} lugares están confirmados` : "tu lugar está confirmado"}!
       </h2>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0 0 24px">
         Tu registro para <strong>${event.title}</strong> ha sido confirmado. Guarda este correo.

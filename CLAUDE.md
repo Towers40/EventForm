@@ -168,14 +168,17 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   coordenadas y "Cómo llegar" busca la dirección por texto (`DirectionsChip`
   en la página pública): no inventar un punto aproximado. Calcular el cruce
   de calles con Photon falla por cientos de metros y Overpass bloquea (dic
-  2026). Lugares de referencia validados en `CITY_LANDMARKS` (`colombia.js`).
+  2026). Lugares destacados en `CITY_LANDMARKS` (`colombia.js`), con su punto ya
+  comprobado: tocar uno lo pone directamente, sin buscar ni confirmar.
   El mapa incrustado (`LocationMap.jsx`) se ve oscuro con un filtro CSS sobre
   el de OpenStreetMap; no cambiar de proveedor solo por el color.
 * **Entrada (ticket):** UNA sola vista, `TicketWallet.jsx` (boleta clara con
   portada + QR, acciones Ver evento / Cancelar o Revender / "+" con calendario,
   cómo llegar, compartir, PDF y contacto). La usan Mis tickets, la página del
   evento ("Ver entrada" y tras inscribirse) y `/t/:id`. En ordenador va en dos
-  columnas. No crear otra vista de entrada: añadir props a esta.
+  columnas. No crear otra vista de entrada: añadir props a esta. Bajo el QR va
+  "A nombre de" quien reservó (`holderName` en `shared/profileFields.js`), también
+  en el PDF, el correo y `/t/:id` (único dato del formulario que sale por ahí).
 * **Menús desplegables:** se abren EN la página (empujan el contenido), sin
   ventana ni fondo: `MenuFila` + `Chevron` de `ui.jsx` (catálogo de campos con
   "+", opciones de Inscritos, idioma). Compartir evento: `ShareEventModal` con logos; cada red copia
@@ -187,7 +190,10 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   nada enfoca un campo solo (el teclado desplaza la página) y Capacidad usa su
   propio teclado de números.
   **Organizador** (Crear evento) es un menú desplegable: se elige un dato (nombre
-  o red) y esa fila se vuelve campo.
+  o red) y esa fila se vuelve campo; con valor lleva una "x" para borrarlo, y
+  tocar fuera lo repliega sin que se mueva lo tocado. "Ilimitada" en Capacidad
+  cierra la ventana. Precio = "Precio entrada" con `IcoBoleta` (`brand.jsx`).
+  Las aclaraciones van en una "i" (`InfoTip.jsx`), no como texto en la tarjeta.
   En Publicación (Builder) visibilidad y gratis/de pago son botones de vidrio
   gris (`.vidrio-btn`), todos del mismo color; el elegido, con contorno blanco.
 * **Fecha y hora (Crear evento):** `EventDateSheet.jsx`, una hoja con dos mitades

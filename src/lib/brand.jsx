@@ -24,3 +24,18 @@ export function ScanInLogo({ height = 36, style, className }) {
     />
   );
 }
+
+/** La boleta del logo dibujada a trazo, como los demás iconos de la interfaz. */
+export function IcoBoleta({ size = 18, strokeWidth = 2 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <g transform="rotate(-6 12 12)">
+        <path d="M15 5.5H3A2 2 0 0 0 1 7.5v2.2a2.4 2.4 0 0 1 0 4.6v2.2a2 2 0 0 0 2 2h12Z" />
+        <g transform="rotate(8 15 12)">
+          <path d="M15 5.5h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6" />
+          <path d="M19 10.6v2.8" />
+        </g>
+      </g>
+    </svg>
+  );
+}

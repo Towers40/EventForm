@@ -59,39 +59,94 @@ export const CITY_GEO = {
 };
 
 /**
- * Lugares de referencia por ciudad: atajos en el buscador de ubicación.
- * Son SEMILLAS de búsqueda (al tocarlas se busca ese nombre), no coordenadas
- * fijas. Cada una se comprobó contra Photon (nov 2026) con el sesgo de su
- * ciudad; las que devolvían otro sitio o nada (p. ej. "Parque Lleras") se
- * quitaron para no ofrecer atajos que llevan a "sin resultados".
+ * Lugares de referencia por ciudad: atajos en el buscador de ubicación. Al
+ * tocar uno queda puesto directamente, sin buscar ni preguntar nada más, así
+ * que llevan su punto: [nombre, lat, lng], comprobado contra OpenStreetMap (dic
+ * 2026). Sin coordenadas = OSM no tiene ese sitio: se guarda sin punto en el
+ * mapa y "Cómo llegar" lo busca por texto (no inventar uno aproximado).
  */
 export const CITY_LANDMARKS = {
   "Bogotá D.C.": [
-    "Movistar Arena", "Parque Simón Bolívar", "Teatro Colón", "Teatro Mayor Julio Mario Santo Domingo",
-    "Corferias", "Parque de la 93", "Zona T", "Usaquén", "Plaza de Bolívar", "Museo del Oro",
-    "Estadio El Campín", "Parque El Virrey", "Centro Comercial Andino", "Ágora Bogotá", "Universidad de los Andes",
+    ["Movistar Arena", 4.6493, -74.0773],
+    ["Parque Simón Bolívar", 4.6587, -74.0941],
+    ["Teatro Colón", 4.5967, -74.0744],
+    ["Teatro Mayor Julio Mario Santo Domingo", 4.7569, -74.0631],
+    ["Corferias", 4.6305, -74.0887],
+    ["Parque de la 93", 4.6768, -74.0483],
+    ["Zona T"],
+    ["Usaquén", 4.6952, -74.0309],
+    ["Plaza de Bolívar", 4.5982, -74.0760],
+    ["Museo del Oro", 4.6018, -74.0719],
+    ["Estadio El Campín", 4.6459, -74.0776],
+    ["Parque El Virrey", 4.6743, -74.0568],
+    ["Centro Comercial Andino", 4.6669, -74.0531],
+    ["Ágora Bogotá", 4.6296, -74.0931],
+    ["Universidad de los Andes", 4.6014, -74.0649],
   ],
   Medellín: [
-    "Estadio Atanasio Girardot", "Parque Explora", "Jardín Botánico de Medellín", "Pueblito Paisa",
-    "Museo de Antioquia", "Teatro Metropolitano", "Centro Comercial Santafé", "Parque de los Deseos",
-    "Plaza Botero", "Universidad EAFIT",
+    ["Estadio Atanasio Girardot", 6.2568, -75.5901],
+    ["Parque Explora", 6.2706, -75.5656],
+    ["Jardín Botánico de Medellín", 6.2705, -75.5635],
+    ["Pueblito Paisa", 6.2362, -75.5803],
+    ["Museo de Antioquia", 6.2524, -75.5691],
+    ["Teatro Metropolitano", 6.2432, -75.5775],
+    ["Centro Comercial Santafé", 6.1964, -75.5739],
+    ["Parque de los Deseos", 6.2682, -75.5662],
+    ["Plaza Botero", 6.2518, -75.5686],
+    ["Universidad EAFIT", 6.2002, -75.5785],
   ],
   Cali: [
-    "Estadio Pascual Guerrero", "Teatro Municipal", "Parque del Perro", "Cristo Rey", "Zoológico de Cali",
-    "Centro Comercial Chipichape", "Granada", "Teatro Jorge Isaacs", "Universidad Icesi",
+    ["Estadio Pascual Guerrero", 3.4299, -76.5411],
+    ["Teatro Municipal", 3.4492, -76.5358],
+    ["Parque del Perro", 3.4360, -76.5455],
+    ["Cristo Rey", 3.4359, -76.5648],
+    ["Zoológico de Cali", 3.4485, -76.5592],
+    ["Centro Comercial Chipichape", 3.4765, -76.5282],
+    ["Granada", 3.4593, -76.5336],
+    ["Teatro Jorge Isaacs", 3.4532, -76.5322],
+    ["Universidad Icesi", 3.3409, -76.5292],
   ],
   Barranquilla: [
-    "Estadio Metropolitano Roberto Meléndez", "Gran Malecón", "Museo del Caribe", "Parque Washington",
-    "Teatro Amira de la Rosa", "Universidad del Norte",
+    ["Estadio Metropolitano Roberto Meléndez", 10.9270, -74.8005],
+    ["Gran Malecón", 11.0225, -74.7952],
+    ["Museo del Caribe", 10.9863, -74.7784],
+    ["Parque Washington", 11.0055, -74.8110],
+    ["Teatro Amira de la Rosa", 10.9935, -74.7896],
+    ["Universidad del Norte", 11.0191, -74.8508],
   ],
   Cartagena: [
-    "Centro de Convenciones Cartagena de Indias", "Castillo de San Felipe de Barajas", "Getsemaní",
-    "Bocagrande", "Plaza de la Trinidad", "Teatro Adolfo Mejía",
+    ["Centro de Convenciones Cartagena de Indias", 10.4206, -75.5492],
+    ["Castillo de San Felipe de Barajas", 10.4227, -75.5394],
+    ["Getsemaní", 10.4208, -75.5467],
+    ["Bocagrande", 10.4041, -75.5534],
+    ["Plaza de la Trinidad", 10.4206, -75.5454],
+    ["Teatro Adolfo Mejía", 10.4267, -75.5510],
   ],
-  Bucaramanga: ["Parque San Pío", "Cenfer", "Parque de los Niños", "Centro Comercial Cacique", "Parque García Rovira"],
-  Pereira: ["Expofuturo", "Centro Comercial Unicentro", "Estadio Hernán Ramírez Villegas"],
-  Manizales: ["Catedral Basílica de Manizales", "Teatro Los Fundadores", "Expoferias", "Recinto del Pensamiento", "Estadio Palogrande"],
-  "Santa Marta": ["Parque de los Novios", "Marina Santa Marta", "Quinta de San Pedro Alejandrino", "Estadio Sierra Nevada"],
+  Bucaramanga: [
+    ["Parque San Pío", 7.1186, -73.1102],
+    ["Cenfer", 7.0821, -73.1543],
+    ["Parque de los Niños", 7.1252, -73.1191],
+    ["Centro Comercial Cacique", 7.0993, -73.1073],
+    ["Parque García Rovira", 7.1169, -73.1301],
+  ],
+  Pereira: [
+    ["Expofuturo", 4.8060, -75.7562],
+    ["Centro Comercial Unicentro", 4.8093, -75.7413],
+    ["Estadio Hernán Ramírez Villegas", 4.8046, -75.7522],
+  ],
+  Manizales: [
+    ["Catedral Basílica de Manizales", 5.0674, -75.5173],
+    ["Teatro Los Fundadores", 5.0684, -75.5104],
+    ["Expoferias", 5.0414, -75.4754],
+    ["Recinto del Pensamiento", 5.0405, -75.4458],
+    ["Estadio Palogrande", 5.0570, -75.4901],
+  ],
+  "Santa Marta": [
+    ["Parque de los Novios", 11.2422, -74.2133],
+    ["Marina Santa Marta", 11.2420, -74.2177],
+    ["Quinta de San Pedro Alejandrino", 11.2281, -74.1777],
+    ["Estadio Sierra Nevada", 11.1906, -74.1992],
+  ],
 };
 
 /** Centro aproximado de una ciudad (punto medio de su bbox). */

@@ -12,7 +12,8 @@ import { searchEventPlaces } from "../lib/geocoding.js";
 //     la barra queda fija arriba; solo se desplaza la lista;
 //   · el campo va a 17 px (sin zoom de iOS);
 //   · se elige la ciudad y la búsqueda se sesga hacia ella;
-//   · sin texto, ofrece los lugares de referencia de esa ciudad;
+//   · sin texto, ofrece los lugares de referencia de esa ciudad, que se
+//     eligen de un toque;
 //   · si un sitio no aparece, se puede usar lo escrito como dirección;
 //   · una dirección colombiana ("Cra 7 # 72-41") sale la primera, ya
 //     escrita bien, con pin si OSM conoce esa cuadra (ver geocoding.js).
@@ -118,10 +119,12 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
     inputRef.current?.blur();
     buscar(query, ciudad, { submit: true });
   };
-  // Cambiar de ciudad o tocar un lugar de referencia también es pedir la búsqueda.
+  // Cambiar de ciudad también es pedir la búsqueda.
   const elegirCiudad = (c) => { setCiudad(c); if (query.trim().length >= 2) buscar(query, c, { submit: submitRef.current }); };
-  const usarReferencia = (nombre) => { setQuery(nombre); buscar(nombre, ciudad, { submit: true }); };
   const ciudadCorta = ciudad.replace(" D.C.", "");
+  // Un lugar destacado se pone directamente: ya se sabe cuál es y dónde está.
+  const usarReferencia = ([nombre, lat = null, lng = null]) =>
+    onSelect({ label: nombre, address: `${nombre}, ${ciudadCorta}`, location: nombre, city: ciudad, lat, lng });
   const referencias = CITY_LANDMARKS[ciudad] || [];
   // La ciudad elegida va primero en la fila de chips.
   const ciudades = [ciudad, ...COLOMBIA_CITIES.filter((c) => c !== ciudad)];
@@ -191,7 +194,7 @@ export default function LocationSearch({ initialCity, onSelect, onClose }) {
                 <p style={{ margin: 0, padding: "16px 16px 6px", fontSize: 13, color: "rgba(229,238,255,0.56)" }}>
                   Lugares de referencia en {ciudadCorta}
                 </p>
-                {referencias.map((n) => <Fila key={n} icono={<Estrella />} titulo={n} onClick={() => usarReferencia(n)} />)}
+                {referencias.map((r) => <Fila key={r[0]} icono={<Estrella />} titulo={r[0]} onClick={() => usarReferencia(r)} />)}
               </>
             ) : (
               <p style={{ margin: 0, padding: "20px 16px", fontSize: 14.5, color: "rgba(229,238,255,0.56)", lineHeight: 1.5 }}>

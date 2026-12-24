@@ -350,6 +350,24 @@ body::after {
 }
 .glass-pop-ops button:active { background: rgba(255, 255, 255, 0.2); }
 .glass-pop-ops button[aria-pressed="true"] { background: #fff; color: #000; font-weight: 600; }
+/* "i" con explicación y su ventanita del mismo vidrio (InfoTip.jsx). */
+.info-tip {
+  flex-shrink: 0; width: 36px; height: 36px; margin: -10px -18px -10px -5px; padding: 0; display: inline-grid; place-items: center; vertical-align: middle;
+  border: none; border-radius: 50%; background: none; color: rgba(229, 238, 255, 0.56); cursor: help;
+}
+.glass-tip {
+  position: fixed; z-index: 392; box-sizing: border-box; width: max-content; max-width: min(264px, calc(100vw - 24px));
+  padding: 12px 14px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 16px; pointer-events: none;
+  color: #fff; font-size: 14px; line-height: 1.45;
+  background: linear-gradient(160deg, rgba(74, 78, 88, 0.56), rgba(26, 28, 33, 0.62) 55%, rgba(38, 41, 48, 0.6));
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.24), inset -1px -1px 0 rgba(255, 255, 255, 0.08), 0 14px 40px rgba(0, 0, 0, 0.45);
+  opacity: 0; transform: scale(0.96); transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.glass-tip[data-abierto] { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .glass-tip { transform: none; transition: opacity 0.18s ease; } }
+@media (prefers-reduced-transparency: reduce) { .glass-tip { background: rgb(38, 40, 46); } }
 @keyframes glass-pop { from { opacity: 0; transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) { .glass-pop { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { .glass-pop { background: rgb(38, 40, 46); } }
@@ -371,9 +389,13 @@ body::after {
 
 /* Precio editable en su propia fila (Crear evento). */
 .ce-precio {
-  display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 128px; height: 40px;
+  display: flex; align-items: center; gap: 4px; box-sizing: border-box; flex: 0 1 128px; min-width: 96px; height: 40px;
   padding: 0 12px; border-radius: 12px; background: var(--tf-field); color: #fff; font-size: 16px; cursor: text;
 }
+/* En móvil no caben la etiqueta, "En COP" y el campo: la moneda va dentro. */
+.ce-precio-cop { display: none; }
+@media (min-width: 480px) { .ce-precio-cop { display: block; } }
+@media (max-width: 359px) { .ce-precio-ico { display: none !important; } }
 .ce-precio:focus-within { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
 .ce-precio input {
   flex: 1; min-width: 0; height: 100%; padding: 0; border: none; outline: none; background: none;
@@ -1280,6 +1302,7 @@ select:-webkit-autofill {
   .ef-fila { transition: box-shadow 0.15s ease; }
   .ef-fila:hover { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.06); }
   .ef-fila input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):hover { box-shadow: none; }
+  .info-tip:hover { color: #fff; }
   .vidrio-btn:hover { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.1); }
   .dtp-rueda-lista > div:hover { color: #fff; }
   .dtp-mitades button:not(:disabled, [aria-selected="true"]):hover { background: rgba(255, 255, 255, 0.08); }

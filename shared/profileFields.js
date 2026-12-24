@@ -110,3 +110,18 @@ export function sanitizeProfile(input) {
   }
   return out;
 }
+
+/**
+ * Nombre de quien hizo la reserva, tal como lo escribió en el formulario (con el
+ * apellido si el evento lo pide aparte). "" si el formulario no pide nombre.
+ */
+export function holderName(fields, form) {
+  if (!form) return "";
+  const texto = (f) => (f && typeof form[f.id] === "string" ? form[f.id].trim() : "");
+  const lista = fields || [];
+  const nombre = texto(lista.find((f) => profileKeyFor(f) === "name" && texto(f)));
+  if (!nombre) return "";
+  const apellido = texto(lista.find((f) => f.type === "text" && /^\s*apellidos?\b/i.test(f.label || "")));
+  const junto = apellido && !nombre.toLowerCase().includes(apellido.toLowerCase()) ? `${nombre} ${apellido}` : nombre;
+  return junto.replace(/\s+/g, " ").slice(0, 80);
+}

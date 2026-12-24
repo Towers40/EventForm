@@ -96,7 +96,7 @@ function partir(ctx, texto, ancho, maxLineas) {
 }
 
 /** Dibuja la entrada (portada, datos y QR) y la descarga como PDF de una página. */
-export async function downloadTicketPdf(ev, ticketId, { indice = 1, total = 1 } = {}) {
+export async function downloadTicketPdf(ev, ticketId, { indice = 1, total = 1, nombre = "" } = {}) {
   const W = 1240, H = 1754; // A5 a 150 ppp
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d");
@@ -132,13 +132,20 @@ export async function downloadTicketPdf(ev, ticketId, { indice = 1, total = 1 } 
   const lugar = lugarDe(ev);
   if (lugar) { for (const l of partir(x, lugar, W - 200, 2)) { x.fillText(l, W / 2, y + 6); y += 46; } }
 
-  const Q = 560, qy = Math.max(y + 40, 900);
+  // El QR cede tamaño si el título y el lugar ocupan varias líneas: debajo van
+  // el código, el nombre y el aviso, y al pie el logo.
+  const qy = Math.max(y + 40, 900), Q = Math.min(560, H - qy - (nombre ? 320 : 264));
   // El QR se dibuja aquí mismo (src/lib/qr.js): no hace falta red.
   drawQr(x, ticketId, (W - Q) / 2, qy, Q);
   x.fillStyle = "#0b0b0d"; x.font = `600 34px ui-monospace, Menlo, monospace`;
-  x.fillText(ticketId, W / 2, qy + Q + 56);
+  x.fillText(ticketId, W / 2, qy + Q + 50);
+  let pie = qy + Q + 50;
+  if (nombre) {
+    pie += 58; x.font = `600 40px ${F}`;
+    x.fillText(partir(x, `${t("A nombre de")} ${nombre}`, W - 160, 1)[0], W / 2, pie);
+  }
   x.fillStyle = "#5b606b"; x.font = `400 30px ${F}`;
-  x.fillText(t(total > 1 ? `Entrada ${indice} de ${total} · Presenta este QR en la entrada` : "Presenta este QR en la entrada. Permite un solo ingreso."), W / 2, qy + Q + 108);
+  x.fillText(t(total > 1 ? `Entrada ${indice} de ${total} · Presenta este QR en la entrada` : "Presenta este QR en la entrada. Permite un solo ingreso."), W / 2, pie + 50);
   // Marca al pie: el logo (ya lleva el nombre); si no carga, el nombre.
   if (logo) {
     const lh = 84, lw = lh * logo.width / logo.height;

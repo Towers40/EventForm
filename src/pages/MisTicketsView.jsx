@@ -78,7 +78,7 @@ export default function MisTicketsView() {
           const { tickets: serverTickets } = await api.myTickets(token);
           for (const t of serverTickets || []) {
             byId.set(t.id, {
-              slug: t.event?.slug, id: t.id, used: t.used,
+              slug: t.event?.slug, id: t.id, name: t.name, used: t.used,
               approved: t.approved !== false, waitlist: Boolean(t.waitlist),
               paid: Boolean(t.paid), resale: t.resale || "none",
               event: t.event || { title: "Evento", slug: t.event?.slug },
@@ -109,7 +109,7 @@ export default function MisTicketsView() {
             event = loadEvents().find(e => e.slug === slug) || event;
           }
         } catch { /* usa snapshot si falla */ }
-        byId.set(reg.id, { slug, id: reg.id, used: Boolean(reg.used), approved: reg.approved !== false, waitlist: Boolean(reg.waitlist), event: event || { title: "Evento", slug } });
+        byId.set(reg.id, { slug, id: reg.id, name: reg.name, data: reg.data, used: Boolean(reg.used), approved: reg.approved !== false, waitlist: Boolean(reg.waitlist), event: event || { title: "Evento", slug } });
       }));
 
       if (stop) return;

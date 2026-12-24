@@ -7,7 +7,7 @@ import { db, dbReady, initDb, parseEvent, slugify } from "./db.js";
 import { uploadToCloudinary, isDataUrl, cloudinaryEnabled } from "./cloudinary.js";
 import { migrateBase64Avatars } from "./avatarMigration.js";
 import { migrateBase64EventImages } from "./eventImageMigration.js";
-import { extractProfile, sanitizeProfile } from "../shared/profileFields.js";
+import { extractProfile, holderName, sanitizeProfile } from "../shared/profileFields.js";
 import { LEGAL_VERSION } from "../shared/legal.js";
 import {
   aiEnabled, AI_DAILY_LIMIT, AiError, imageSourceFrom, buildLearningContext, suggestEvent,
@@ -279,12 +279,11 @@ async function promoverEspera(eventId) {
       args: [ev.requireApproval ? 0 : 1, eventId, ...(max == null ? [] : [max, eventId])],
     });
     if (!emailEnabled) return;
-    const nameField = (ev.fields || []).find(f => f.type === "text" && /nombre/i.test(f.label));
     for (const r of rows) {
       if (!r.email) continue;
       let data = {};
       try { data = JSON.parse(r.payload) || {}; } catch { /* payload ilegible */ }
-      const nombre = nameField ? data[nameField.id] : null;
+      const nombre = holderName(ev.fields, data) || null;
       try {
         if (ev.requireApproval) await sendApprovalPending(r.email, nombre, ev);
         else await sendRegistrationConfirmation(r.email, nombre, r.ticket_id, ev);
@@ -560,6 +559,7 @@ app.get("/api/auth/my-tickets", requireDb, authMiddleware, async (req, res) => {
       try { ev = JSON.parse(row.event_payload); } catch { ev = {}; }
       tickets.push({
         id: row.ticket_id,
+        name: holderName(ev.fields, data),
         used: Boolean(row.used),
         approved: row.approved == null ? true : Boolean(row.approved),
         waitlist: Boolean(row.waitlist),
@@ -733,7 +733,7 @@ app.get("/api/public/tickets/:ticketId", requireDb, async (req, res) => {
   try {
     const tid = String(req.params.ticketId || "").trim().toUpperCase();
     const { rows } = await db.execute({
-      sql: `SELECT r.ticket_id, r.used, r.checked_in_at, r.cancelled, r.approved, r.waitlist, e.slug, e.payload AS event_payload
+      sql: `SELECT r.ticket_id, r.payload AS reg_payload, r.used, r.checked_in_at, r.cancelled, r.approved, r.waitlist, e.slug, e.payload AS event_payload
             FROM registrations r JOIN events e ON e.id = r.event_id
             WHERE r.ticket_id = ?`,
       args: [tid],
@@ -742,9 +742,14 @@ app.get("/api/public/tickets/:ticketId", requireDb, async (req, res) => {
     const row = rows[0];
     let ev = {};
     try { ev = JSON.parse(row.event_payload); } catch { ev = {}; }
+    let data = {};
+    try { data = JSON.parse(row.reg_payload); } catch { /* payload ilegible */ }
     res.json({
       ticket: {
         id: row.ticket_id,
+        // A nombre de quién está (va bajo el QR). Es lo único del formulario
+        // que sale por este enlace.
+        name: row.cancelled ? "" : holderName(ev.fields, data),
         used: Boolean(row.used),
         cancelled: Boolean(row.cancelled),
         approved: row.approved == null ? true : Boolean(row.approved),
@@ -833,8 +838,7 @@ app.post("/api/public/events/:slug/register", requireDb, optionalAuth, async (re
       const emailField = (ev.fields || []).find(f => f.type === "email");
       recipientEmail = emailField ? form[emailField.id] : null;
       if (!recipientEmail) recipientEmail = Object.values(form).find((v) => typeof v === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) || null;
-      const nameField = (ev.fields || []).find(f => f.type === "text" && /nombre/i.test(f.label));
-      recipientName = nameField ? form[nameField.id] : null;
+      recipientName = holderName(ev.fields, form) || null;
     }
     // Con aprobación la entrada queda atada al correo de la cuenta, no al que
     // se escriba en el formulario: es ese cruce el que hace que "Mis tickets"
@@ -1396,11 +1400,10 @@ app.patch("/api/events/:id/registrations/approval", requireDb, authMiddleware, a
       for (const r of nuevas) {
         let data = {};
         try { data = JSON.parse(r.payload); } catch { /* payload ilegible */ }
-        const nameField = (ev.fields || []).find(f => f.type === "text" && /nombre/i.test(f.label));
         const to = r.email
           || Object.values(data).find(v => typeof v === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v));
         if (!to) continue;
-        if (!porCorreo.has(to)) porCorreo.set(to, { nombre: nameField ? data[nameField.id] : null, ids: [] });
+        if (!porCorreo.has(to)) porCorreo.set(to, { nombre: holderName(ev.fields, data) || null, ids: [] });
         porCorreo.get(to).ids.push(r.ticket_id);
       }
       for (const [to, { nombre, ids: tids }] of porCorreo) {
@@ -1438,8 +1441,7 @@ app.patch("/api/events/:id/registrations/:ticketId/approval", requireDb, authMid
       const ev = parseEvent(evRows[0]);
       let data = {};
       try { data = JSON.parse(regRow.payload); } catch { /* payload ilegible */ }
-      const nameField = (ev.fields || []).find(f => f.type === "text" && /nombre/i.test(f.label));
-      const name = nameField ? data[nameField.id] : null;
+      const name = holderName(ev.fields, data) || null;
       const to = regRow.email
         || Object.values(data).find(v => typeof v === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v));
       if (to) {

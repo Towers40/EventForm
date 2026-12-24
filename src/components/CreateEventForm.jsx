@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { coverImgStyle } from "../lib/images.js";
 import LocationSearch from "./LocationSearch.jsx";
 import GlassPopover from "./GlassPopover.jsx";
+import InfoTip from "./InfoTip.jsx";
 import EventDateSheet from "./EventDateSheet.jsx";
 import { SOCIALS, socialUrl } from "../lib/socials.jsx";
 import { uploadImage } from "../lib/upload.js";
@@ -12,6 +13,7 @@ import { IconButton, IcoBack, EventTintLayer, Glyph, IcoMove, Chevron } from "./
 import AiSuggestPanel from "./AiSuggestPanel.jsx";
 import { useAiSuggestion } from "../lib/useAiSuggestion.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { IcoBoleta } from "../lib/brand.jsx";
 import { getLocale, mes, dia } from "../lib/i18n.js";
 
 // ── Tokens ──────────────────────────────────────────────────────────────────
@@ -71,7 +73,6 @@ const I = {
   MapPin:    () => <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>,
   Text:      () => <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="21" y1="10" x2="3" y2="10"/><line x1="21" y1="6" x2="3" y2="6"/><line x1="15" y1="14" x2="3" y2="14"/><line x1="15" y1="18" x2="3" y2="18"/></svg>,
   Lock:      () => <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
-  Dollar:    () => <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>,
   Globe:     () => <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
   Capacity:  () => <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
   Check:     () => <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
@@ -101,6 +102,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   const [orgAbierto,  setOrgAbierto]  = useState(false);
   const [orgCampo,    setOrgCampo]    = useState(null); // fila que se está escribiendo
   const orgRef = useRef(null);
+  const orgCardRef = useRef(null);
   const [fontMenu,    setFontMenu]    = useState(false);
   const [showColor,   setShowColor]   = useState(false);
   // Color que da la portada actual. Se guarda aparte del elegido para poder
@@ -187,6 +189,24 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   // propio teclado de números, porque el del sistema desplazaba la página.
   // En táctil no se enfoca solo: el teclado desplazaría la página.
   useEffect(() => { if (orgCampo && !tactil) orgRef.current?.focus({ preventScroll: true }); }, [orgCampo, tactil]);
+  // Tocar fuera de "Organizador" lo repliega. Se pliega ANTES de que el toque
+  // llegue a su destino y se compensa el desplazamiento, para que lo que se
+  // tocó siga bajo el dedo (al plegarse, lo de abajo subiría unos 280 px).
+  useEffect(() => {
+    if (!orgAbierto) return;
+    const fuera = (e) => {
+      if (orgCardRef.current?.contains(e.target)) return;
+      const antes = e.target.getBoundingClientRect().top;
+      flushSync(() => { setOrgAbierto(false); setOrgCampo(null); });
+      const salto = e.target.getBoundingClientRect().top - antes;
+      if (Math.abs(salto) > 1) window.scrollBy({ top: salto, behavior: "instant" });
+    };
+    document.addEventListener("click", fuera, true);
+    // iOS no emite "click" al tocar zonas sin acción si nada las hace pulsables.
+    const cursor = document.body.style.cursor;
+    if (tactil) document.body.style.cursor = "pointer";
+    return () => { document.removeEventListener("click", fuera, true); document.body.style.cursor = cursor; };
+  }, [orgAbierto, tactil]);
   useEffect(() => { if (showCap && !tactil) capRef.current?.focus({ preventScroll: true }); }, [showCap, tactil]);
 
   // Precio: el interruptor pasa de gratis a de pago y el valor se escribe en la
@@ -729,7 +749,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
           {/* ── Entradas ── */}
           {/* ── Organizador: menú desplegable. Se abre en la página, se toca un
               dato (nombre o una red) y esa fila pasa a ser el campo. ── */}
-          <div style={cardStyle}>
+          <div style={cardStyle} ref={orgCardRef}>
             <button type="button" className="ef-hover-fill" aria-expanded={orgAbierto} onClick={() => { setOrgAbierto(v => !v); setOrgCampo(null); }}
               style={{ width: "100%", minHeight: 60, display: "flex", alignItems: "center", gap: 14, padding: "8px 18px", background: "none", border: "none", cursor: "pointer", textAlign: "left", color: TEXT, fontFamily: "inherit" }}>
               <span style={{ color: SUB, display: "flex" }}><I.Capacity /></span>
@@ -747,6 +767,13 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                   const editando = orgCampo === c.key;
                   const fila = { width: "100%", boxSizing: "border-box", height: 56, display: "flex", alignItems: "center", gap: 14, padding: "0 18px", ...(i < camposOrg.length - 1 ? rowDivider : {}) };
                   const icono = <span style={{ color: c.valor && !invalido ? TEXT : SUB, display: "flex" }}>{c.icon}</span>;
+                  // Con algo escrito, la "x" lo borra (y la fila vuelve a "Agregar").
+                  const quitar = c.valor.trim() ? (
+                    <button type="button" className="ef-hover-fill" aria-label="Eliminar campo" onClick={() => { c.poner(""); setOrgCampo(null); }}
+                      style={{ width: 40, height: 40, margin: "0 -12px 0 -6px", flexShrink: 0, display: "grid", placeItems: "center", background: "none", border: "none", borderRadius: 12, cursor: "pointer", color: SUB }}>
+                      <I.X />
+                    </button>
+                  ) : null;
                   return editando ? (
                     <label key={c.key} className="ef-fila" style={fila}>
                       {icono}
@@ -757,16 +784,20 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                         placeholder={c.pista} aria-label={c.label} aria-invalid={invalido || undefined}
                         style={{ flex: 1, minWidth: 0, height: 44, background: "none", border: "none", outline: "none", color: invalido ? "#fca5a5" : TEXT, fontSize: 16, fontFamily: "inherit", caretColor: ACCENT }} />
                       {invalido && <span style={{ fontSize: 12, color: "#fca5a5", flexShrink: 0 }}>Enlace no válido</span>}
+                      {quitar}
                     </label>
                   ) : (
-                    <button key={c.key} type="button" className="ef-hover-fill" onClick={() => setOrgCampo(c.key)}
-                      style={{ ...fila, background: "none", borderTop: "none", borderLeft: "none", borderRight: "none", ...(i < camposOrg.length - 1 ? {} : { borderBottom: "none" }), cursor: "pointer", textAlign: "left", color: TEXT, fontFamily: "inherit", fontSize: 15 }}>
+                    <div key={c.key} className="ef-fila" style={fila}>
+                    <button type="button" onClick={() => setOrgCampo(c.key)}
+                      style={{ flex: 1, minWidth: 0, height: "100%", display: "flex", alignItems: "center", gap: 14, padding: 0, background: "none", border: "none", cursor: "pointer", textAlign: "left", color: TEXT, fontFamily: "inherit", fontSize: 15 }}>
                       {icono}
                       <span style={{ flexShrink: 0 }}>{c.label}</span>
                       <span translate={c.valor && !invalido ? "no" : undefined} style={{ flex: 1, minWidth: 0, textAlign: "right", color: invalido ? "#fca5a5" : SUB, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {invalido ? "Enlace no válido" : c.valor || "Agregar"}
                       </span>
                     </button>
+                    {quitar}
+                    </div>
                   );
                 })}
               </div>
@@ -787,15 +818,22 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               <span style={{ color: SUB, display: "flex" }}>
                 <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/></svg>
               </span>
-              <span style={{ flex: 1, fontSize: 15, color: TEXT }}>Entradas por persona</span>
-              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 15, color: TEXT }}>
+                <span>Entradas por persona</span>
+                <InfoTip label="Información sobre entradas por persona">
+                  {(Number(draft.maxPerUser) || 1) > 1
+                    ? <>Cada persona podrá reservar hasta {draft.maxPerUser} entradas y recibirá un código QR por cada una.</>
+                    : "Cada persona podrá reservar una sola entrada."}
+                </InfoTip>
+              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
                 <button type="button" className="ef-hover-fill" aria-label="Menos entradas"
                   onClick={() => up("maxPerUser", Math.max(1, (Number(draft.maxPerUser) || 1) - 1))}
                   disabled={(Number(draft.maxPerUser) || 1) <= 1}
                   style={{ width: 30, height: 30, borderRadius: 9, background: "rgba(255,255,255,0.11)", border: BORDER, color: (Number(draft.maxPerUser) || 1) <= 1 ? "rgba(255,255,255,0.2)" : TEXT, fontSize: 17, fontWeight: 700, cursor: (Number(draft.maxPerUser) || 1) <= 1 ? "default" : "pointer", lineHeight: 1 }}>
                   −
                 </button>
-                <span style={{ minWidth: 26, textAlign: "center", fontSize: 15, fontWeight: 700, color: (Number(draft.maxPerUser) || 1) > 1 ? ACCENT : TEXT }}>
+                <span style={{ minWidth: 22, textAlign: "center", fontSize: 15, fontWeight: 700, color: (Number(draft.maxPerUser) || 1) > 1 ? ACCENT : TEXT }}>
                   {Number(draft.maxPerUser) || 1}
                 </span>
                 <button type="button" className="ef-hover-fill" aria-label="Más entradas"
@@ -806,11 +844,6 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 </button>
               </div>
             </div>
-            {(Number(draft.maxPerUser) || 1) > 1 && (
-              <p style={{ fontSize: 12.5, color: SUB, margin: 0, padding: "0 18px 14px", lineHeight: 1.45, ...rowDivider }}>
-                Cada persona podrá reservar hasta {draft.maxPerUser} entradas y recibirá un código QR por cada una.
-              </p>
-            )}
 
             {/* Sold out — solo al editar */}
             {isEditing && (
@@ -826,24 +859,24 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             {/* Precio: gratis / de pago con el interruptor, valor en la misma
                 fila. Alto fijo para que nada se mueva al cambiar. */}
             <div className="ef-fila" style={{ display: "flex", alignItems: "center", gap: 12, height: 60, boxSizing: "border-box", padding: "0 18px" }}>
-              <span style={{ color: SUB, display: "flex", marginRight: 2 }}><I.Dollar /></span>
-              {/* El texto dice qué hace el interruptor. Antes ponía "Gratis" a
-                  su lado y parecía que encenderlo la volvía gratis. */}
-              <span style={{ flex: 1, minWidth: 0, fontSize: 15, color: TEXT }}>
-                {dePago ? "Precio" : "Cobrar entrada"}
-                <span style={{ display: "block", fontSize: 12, color: SUB, marginTop: 2 }}>{dePago ? "En COP" : "Ahora es gratis"}</span>
+              <span className={dePago ? "ce-precio-ico" : undefined} style={{ color: SUB, display: "flex", marginRight: 2 }}><IcoBoleta size={18} /></span>
+              {/* Sin "Gratis" al lado del interruptor: parecía que encenderlo
+                  volvía gratis la entrada. */}
+              <span style={{ flex: 1, minWidth: "min-content", fontSize: 15, lineHeight: 1.25, color: TEXT }}>
+                Precio entrada
+                {dePago && <span className="ce-precio-cop" style={{ fontSize: 12, color: SUB, marginTop: 2 }}>En COP</span>}
               </span>
               {dePago && (
                 <label className="ce-precio">
                   <span aria-hidden="true">$</span>
                   <input ref={priceRef} type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off"
-                    placeholder="0" aria-label="Precio de entrada"
+                    placeholder="0 COP" aria-label="Precio de entrada"
                     value={draft.price ? Number(draft.price).toLocaleString(getLocale()) : ""}
                     onChange={escribirPrecio}
                     onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
                 </label>
               )}
-              <Toggle label="Cobrar entrada" value={dePago} onChange={cambiarPago} />
+              <Toggle label="Precio entrada" value={dePago} onChange={cambiarPago} />
             </div>
           </div>
 
@@ -938,7 +971,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             {[50, 100, 200, 500].map(n => (
               <button key={n} type="button" aria-pressed={Number(capVal) === n} onClick={() => { capNueva.current = true; up("capacityNum", String(n)); }}>{n}</button>
             ))}
-            <button type="button" style={{ flexGrow: 2.2 }} aria-pressed={!(Number(capVal) > 0)} onClick={() => { capNueva.current = true; up("capacityNum", ""); }}>Ilimitada</button>
+            <button type="button" style={{ flexGrow: 2.2 }} aria-pressed={!(Number(capVal) > 0)} onClick={() => { up("capacityNum", ""); setShowCap(false); }}>Ilimitada</button>
           </div>
           {tactil && (
             <div className="glass-pop-teclas">
