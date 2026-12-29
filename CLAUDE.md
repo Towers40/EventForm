@@ -37,6 +37,12 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   `node scripts/brand-assets.mjs`; al regenerar, subir el
   `?v=` de `index.html`.
 
+* **Enlace del evento virtual = solo inscritos.** `virtualUrl` nunca sale en
+  respuestas públicas del evento (`GET /api/public/events/:slug` lo borra). Lo dan
+  `GET /api/public/tickets/:id` (`enlaceDeEntrada`: entrada vigente, aprobada, sin
+  espera ni pago pendiente; botón "Entrar al evento" en `TicketWallet`), el correo
+  de confirmación y el calendario con `?ticket=`. Pasa siempre por `enlaceVirtual`
+  (`shared/ubicacion.js`), que solo admite http(s).
 * **Correos** (`server/mailer.js`): Onest vía `@font-face` desde nuestro dominio
   (Gmail y Outlook no admiten letras propias: usan la del sistema), cabecera en
   verde tinta `#052e1c` y recuadro de fecha y lugar en menta `#bbf7d0`

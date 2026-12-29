@@ -3,6 +3,7 @@ import { join } from "node:path";
 import nodemailer from "nodemailer";
 import QRCode from "qrcode";
 import { enlaceGoogleCalendar, enlacesNavegacion, lugarDe } from "../shared/calendario.js";
+import { enlaceVirtual } from "../shared/ubicacion.js";
 
 const {
   SMTP_HOST,
@@ -137,25 +138,31 @@ function cuandoDonde(ev) {
 const boton = (href, texto) => `<a href="${escHtml(href)}" target="_blank" style="display:inline-block;background:${TINTA};color:#ffffff;text-decoration:none;font-family:${LETRA};font-size:14px;font-weight:600;line-height:20px;padding:11px 18px;border-radius:12px">${texto}</a>`;
 const enlace = (href, texto) => `<a href="${escHtml(href)}" target="_blank" style="color:${TINTA};font-weight:600;text-decoration:underline">${texto}</a>`;
 
+const enlaceCalendario = (ev, ticketId) => `${PUBLIC_WEB}/api/public/events/${encodeURIComponent(ev.slug)}/calendar${ticketId ? `?ticket=${encodeURIComponent(ticketId)}` : ""}`;
+
 /**
  * Recuadro de fecha y lugar en el verde menta del logo. `acciones`: agregar al
- * calendario y cómo llegar (no en una solicitud sin aprobar).
+ * calendario, cómo llegar y, si es virtual, el enlace para entrar (nada de eso
+ * en una solicitud sin aprobar: el enlace es solo para inscritos).
  */
-function recuadroEvento(ev, { acciones = true } = {}) {
+function recuadroEvento(ev, { acciones = true, ticketId } = {}) {
   const c = cuandoDonde(ev);
-  const google = acciones && ev.slug ? enlaceGoogleCalendar(ev, `${PUBLIC_WEB}/e/${ev.slug}`) : null;
+  const virtual = acciones ? enlaceVirtual(ev) : null;
+  const google = acciones && ev.slug
+    ? enlaceGoogleCalendar(ev, [virtual && `Entrar al evento: ${virtual}`, `${PUBLIC_WEB}/e/${ev.slug}`].filter(Boolean).join("\n")) : null;
   const ir = acciones ? enlacesNavegacion(ev) : null;
   const p = (texto, estilo) => (texto ? `<p style="margin:0;color:${TINTA};font-family:${LETRA};${estilo}">${texto}</p>` : "");
   const parte = (rotulo, titulo, sub, extra) => p(rotulo, "font-size:12px;font-weight:600;line-height:18px")
     + p(titulo, "font-size:17px;font-weight:600;line-height:24px;letter-spacing:-0.01em") + p(sub, "font-size:14px;line-height:21px") + extra;
-  const otras = (html) => p(html, "font-size:13px;line-height:20px;padding-top:8px");
+  const otras = (html) => p(html, "font-size:13px;line-height:20px;padding-top:8px;word-break:break-word");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px">
         <tr><td bgcolor="${MENTA}" style="background:${MENTA};border-radius:16px;padding:20px">
           ${parte("Fecha", c.fecha, c.horas, google
-            ? `<div style="padding-top:12px">${boton(`${PUBLIC_WEB}/api/public/events/${encodeURIComponent(ev.slug)}/calendar`, "Agregar al calendario")}</div>${otras(`o en ${enlace(google, "Google Calendar")}`)}` : "")}
+            ? `<div style="padding-top:12px">${boton(enlaceCalendario(ev, ticketId), "Agregar al calendario")}</div>${otras(`o en ${enlace(google, "Google Calendar")}`)}` : "")}
           <div style="border-top:1px solid #8fdcae;margin:18px 0;height:0;line-height:0;font-size:0">&nbsp;</div>
           ${parte("Lugar", ir ? enlace(ir.google, escHtml(c.lugar)) : escHtml(c.lugar), escHtml(c.detalle), ir
             ? `<div style="padding-top:12px">${boton(ir.google, "Cómo llegar")}</div>${otras(`o en ${enlace(ir.waze, "Waze")} o ${enlace(ir.apple, "Apple Maps")}`)}` : "")}
+          ${virtual ? `<div style="padding-top:${ir ? 16 : 12}px">${boton(virtual, "Entrar al evento")}</div>${otras(`El enlace es solo para inscritos: ${enlace(virtual, escHtml(virtual))}`)}` : ""}
         </td></tr>
       </table>`;
 }
@@ -195,6 +202,7 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
   const dateStr = [c.fecha, c.horas].filter(Boolean).join(" · ");
   const loc = [c.lugar, c.detalle].filter(Boolean).join(", ");
   const ir = enlacesNavegacion(event);
+  const virtual = enlaceVirtual(event);
 
   // Cada QR se genera AQUÍ (PNG, misma librería que la app) y va incrustado
   // como adjunto inline (cid): el código de la entrada no sale a ningún
@@ -225,7 +233,7 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
       : `Tu entrada para ${event.title} — Scan In`,
     attachments,
     text: `¡Hola ${firstName}, ${varias ? `tus ${ids.length} lugares están confirmados` : "tu lugar está confirmado"}!\n\n`
-      + `Evento: ${event.title}\nFecha: ${dateStr}\nLugar: ${loc}\n${ir ? `Cómo llegar: ${ir.google}\n` : ""}${event.slug && c.horas ? `Agregar al calendario: ${PUBLIC_WEB}/api/public/events/${encodeURIComponent(event.slug)}/calendar\n` : ""}${name ? `A nombre de: ${name}\n` : ""}\n`
+      + `Evento: ${event.title}\nFecha: ${dateStr}\nLugar: ${loc}\n${ir ? `Cómo llegar: ${ir.google}\n` : ""}${virtual ? `Entrar al evento (solo para inscritos): ${virtual}\n` : ""}${event.slug && c.horas ? `Agregar al calendario: ${enlaceCalendario(event, ids[0])}\n` : ""}${name ? `A nombre de: ${name}\n` : ""}\n`
       + `${varias ? "IDs de tus entradas" : "ID de tu entrada"}: ${ids.join(", ")}\n`
       + `Presenta ${varias ? "un código QR por persona" : "el código QR de este correo"} en la entrada. Cada uno permite un solo ingreso.`,
     html: emailLayout(`
@@ -236,7 +244,7 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
         Tu registro para <strong>${escHtml(event.title)}</strong> ha sido confirmado. Guarda este correo.
         ${varias ? "Cada acompañante entra con su propio código." : ""}
       </p>
-      ${recuadroEvento(event)}
+      ${recuadroEvento(event, { ticketId: ids[0] })}
       ${bloques}
     `),
   });
@@ -262,7 +270,7 @@ export async function sendApprovalPending(email, name, event) {
         <strong>requiere la aprobación del organizador</strong>.
       </p>
       ${recuadroEvento(event, { acciones: false })}
-      <p style="color:#0b1f16;font-size:15px;line-height:1.6;margin:0 0 12px"><strong>Tu código QR todavía no está activo.</strong></p>
+      <p style="color:#0b1f16;font-size:15px;line-height:1.6;margin:0 0 12px"><strong>Tu código QR todavía no está activo.</strong>${event.isVirtual ? " El enlace para entrar te llega cuando te aprueben." : ""}</p>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0">
         En cuanto el organizador te apruebe, tu entrada se activa sola y te llega por correo.
         También puedes seguir el estado en la app, en <strong>Mis tickets</strong>.

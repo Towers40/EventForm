@@ -628,7 +628,7 @@ export default function PublicEventPage() {
 
           {/* Ubicación: nombre del sitio, ciudad debajo y el mapa. El mapa
               ES el botón: al tocarlo se elige la app de navegación. */}
-          {(locName || hasCoords) && (
+          {(event.address || event.location || (!event.isVirtual && locName) || hasCoords) && (
             <div style={{ marginBottom: 28, borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 24 }}>
               <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600, color: SUB, textTransform: "uppercase", letterSpacing: "0.08em" }}>Ubicación</p>
               <div style={{ lineHeight: 1.32, marginBottom: hasCoords ? 14 : 0 }}>
@@ -642,6 +642,14 @@ export default function PublicEventPage() {
               {!hasCoords && !event.isVirtual && locName && (
                 <DirectionsChip destino={[locName, event.city && !locName.includes(event.city.replace(" D.C.", "")) ? event.city : null].filter(Boolean).join(", ")} />
               )}
+            </div>
+          )}
+
+          {event.isVirtual && !hasCoords && !(event.address || event.location) && (
+            <div style={{ marginBottom: 28, borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 24 }}>
+              <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 600, color: SUB, textTransform: "uppercase", letterSpacing: "0.08em" }}>Ubicación</p>
+              <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: TEXT }}>Evento virtual</p>
+              <p style={{ margin: "4px 0 0", fontSize: 13.5, color: SUB, lineHeight: 1.45 }}>El enlace llega a los inscritos en su entrada y por correo.</p>
             </div>
           )}
 

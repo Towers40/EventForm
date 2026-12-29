@@ -48,7 +48,7 @@ import {
 } from "./auth.js";
 import { emailEnabled, sendVerificationCode, sendPasswordResetCode, sendRegistrationConfirmation, sendApprovalPending, sendWaitlistJoined, PUBLIC_WEB } from "./mailer.js";
 import { archivoIcs, enlaceGoogleCalendar } from "../shared/calendario.js";
-import { faltaUbicacion } from "../shared/ubicacion.js";
+import { enlaceVirtual, faltaUbicacion } from "../shared/ubicacion.js";
 import { capacityMaxOf, startIsPast } from "./capacity.js";
 import { getPaymentProvider, paymentsEnabled, PAYMENT_STATUS, REG_PAYMENT, PaymentError, computeOrder } from "./payments/index.js";
 import {
@@ -679,11 +679,21 @@ app.get("/api/public/events/:slug/calendar", requireDb, async (req, res) => {
     const { rows } = await db.execute({ sql: "SELECT * FROM events WHERE slug = ?", args: [req.params.slug] });
     const ev = rows[0] ? parseEvent(rows[0]) : null;
     const url = `${PUBLIC_WEB}/e/${encodeURIComponent(req.params.slug)}`;
-    const google = ev && enlaceGoogleCalendar(ev, url);
+    // Con la entrada (`?ticket=`), el calendario lleva también el enlace virtual.
+    let virtual = null;
+    if (ev && req.query.ticket) {
+      const { rows: regs } = await db.execute({
+        sql: "SELECT cancelled, waitlist, approved, payment_status FROM registrations WHERE ticket_id = ? AND event_id = ?",
+        args: [String(req.query.ticket).slice(0, 80).toUpperCase(), ev.id],
+      });
+      if (regs[0]) virtual = enlaceDeEntrada(regs[0], ev);
+    }
+    const detalle = [virtual && `Entrar al evento: ${virtual}`, url].filter(Boolean).join("\n");
+    const google = ev && enlaceGoogleCalendar(ev, detalle);
     if (!google) return res.redirect(302, url); // sin evento o sin fecha
     if (/android|windows|linux/i.test(req.get("user-agent") || "")) return res.redirect(302, google);
     res.set({ "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'inline; filename="evento.ics"', "Cache-Control": "no-store" });
-    res.send(archivoIcs(ev, { uid: ev.id, detalle: url, url }));
+    res.send(archivoIcs(ev, { uid: ev.id, detalle, url }));
   } catch (e) { serverError(res, e); }
 });
 
@@ -721,6 +731,8 @@ app.get("/api/public/events/:slug", requireDb, async (req, res) => {
     ev.registrationCount = Number(ocupRes.rows[0]?.c || 0);
     ev.resaleAvailable = Number(resaleRes.rows[0]?.c || 0);
     ev.registrations = undefined;
+    // El enlace del evento virtual es solo para inscritos (ver enlaceDeEntrada).
+    delete ev.virtualUrl;
     ev.publicUrl = `${APP_URL}/e/${ev.slug}`;
     const hostRows = hostRes.rows;
     ev.hostName = hostRows[0]?.name || "";
@@ -747,12 +759,18 @@ app.patch("/api/public/registrations/:ticketId/cancel", requireDb, async (req, r
   } catch (e) { serverError(res, e); }
 });
 
+// Enlace del evento virtual para ESA entrada: solo si está vigente (ni
+// cancelada, ni en espera, ni sin aprobar, ni sin pagar). El código de la
+// entrada es lo que acredita al inscrito, como el QR.
+const enlaceDeEntrada = (row, ev) => (row.cancelled || row.waitlist || row.approved === 0 || row.approved === false || row.payment_status === "pending"
+  ? null : enlaceVirtual(ev));
+
 // Información pública de una entrada por su ticket_id (para la página /t/:id).
 app.get("/api/public/tickets/:ticketId", requireDb, async (req, res) => {
   try {
     const tid = String(req.params.ticketId || "").trim().toUpperCase();
     const { rows } = await db.execute({
-      sql: `SELECT r.ticket_id, r.payload AS reg_payload, r.used, r.checked_in_at, r.cancelled, r.approved, r.waitlist, e.slug, e.payload AS event_payload
+      sql: `SELECT r.ticket_id, r.payload AS reg_payload, r.used, r.checked_in_at, r.cancelled, r.approved, r.waitlist, r.payment_status, e.slug, e.payload AS event_payload
             FROM registrations r JOIN events e ON e.id = r.event_id
             WHERE r.ticket_id = ?`,
       args: [tid],
@@ -775,11 +793,13 @@ app.get("/api/public/tickets/:ticketId", requireDb, async (req, res) => {
         waitlist: Boolean(row.waitlist),
         requireApproval: Boolean(ev.requireApproval),
         checkedInAt: row.checked_in_at,
+        virtualUrl: enlaceDeEntrada(row, ev),
         event: {
           slug: row.slug,
           title: ev.title || "Evento",
           startDate: ev.startDate || "",
           date: ev.date || "",
+          isVirtual: Boolean(ev.isVirtual),
           startTime: ev.startTime || "",
           headerImage: ev.headerImage || "",
           imagePos: ev.imagePos || null,

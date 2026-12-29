@@ -89,6 +89,19 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
     return () => { vivo = false; };
   }, [slug]);
 
+  // Enlace del evento virtual: solo lo entrega el servidor a cambio de una
+  // entrada vigente; no viene en los datos públicos del evento.
+  const [enlace, setEnlace] = useState(null); // { id, url }
+  const conEnlace = Boolean(ev.isVirtual) && actual?.approved !== false && !actual?.waitlist;
+  useEffect(() => {
+    if (!apiEnabled || !conEnlace || !actual?.id) return;
+    let vivo = true;
+    const id = actual.id;
+    api.publicTicket(id).then((r) => { if (vivo) setEnlace({ id, url: r.ticket.virtualUrl || null }); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [conEnlace, actual?.id]);
+  const urlVirtual = conEnlace && enlace?.id === actual?.id ? enlace.url : null;
+
   // Sin desplazamiento de la página de debajo; Escape cierra.
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -136,8 +149,8 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
   const opciones = [
     { key: "cal", icono: I.calendario, titulo: "Añadir al calendario", sub: "Con fecha, hora y lugar ya puestos",
       visible: Boolean(ev.startDate || ev.date),
-      run: () => { if (!addToCalendar(ev, actual.id, urlEvento)) avisar("Este evento aún no tiene fecha."); } },
-    { key: "ruta", icono: I.ruta, titulo: "Cómo llegar", sub: lugarDe(ev) || "", visible: Boolean(lugarDe(ev) || ev.lat != null), run: comoLlegar },
+      run: () => { if (!addToCalendar(ev, actual.id, urlEvento, urlVirtual)) avisar("Este evento aún no tiene fecha."); } },
+    { key: "ruta", icono: I.ruta, titulo: "Cómo llegar", sub: lugarDe(ev) || "", visible: Boolean(ev.location || ev.address || (ev.city && !ev.isVirtual) || ev.lat != null), run: comoLlegar },
     { key: "share", icono: I.compartir, titulo: "Compartir ticket", sub: "Envía el enlace con el QR de esta entrada",
       visible: actual?.approved !== false, run: compartirTicket },
     { key: "pdf", icono: I.pdf, titulo: busy === "pdf" ? "Generando PDF…" : "Descargar PDF", sub: "Tu entrada con el QR, para guardar o imprimir",
@@ -194,7 +207,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
                   <div style={{ padding: "18px 20px 18px", textAlign: "center" }}>
                     <div translate="no" style={{ fontSize: 19, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.2 }}>{ev.title || t("Evento")}</div>
                     <div style={{ fontSize: 13.5, color: "#6b7078", marginTop: 4 }}>
-                      {items.length > 1 ? `Entrada ${i + 1} de ${items.length}` : (ev.location || ev.city || "Entrada general")}
+                      {items.length > 1 ? `Entrada ${i + 1} de ${items.length}` : (ev.location || (ev.isVirtual ? "Evento virtual" : ev.city) || "Entrada general")}
                     </div>
 
                     <div style={{ position: "relative", width: "min(250px, 70%)", margin: "14px auto 6px", aspectRatio: "1 / 1" }}>
@@ -244,7 +257,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
             <h2 translate="no" style={{ fontSize: 42, fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1.08, margin: "0 0 24px", color: "#fff" }}>{ev.title || t("Evento")}</h2>
             {[
               { k: "f", icono: I.calendario, t: [fechaLarga(ev.startDate || ev.date), cuando].filter(Boolean).join(" · ") },
-              { k: "l", icono: I.ruta, t: lugarDe(ev) },
+              { k: "l", icono: I.ruta, t: ev.isVirtual && !ev.location && !ev.address ? "Evento virtual" : lugarDe(ev) },
               { k: "o", icono: I.correo, t: (ev.organizerName || ev.hostName) ? `Organiza ${ev.organizerName || ev.hostName}` : "" },
             ].filter((d) => d.t).map((d) => (
               <div key={d.k} style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 12, color: "rgba(229,238,255,0.78)", fontSize: 17 }}>
@@ -255,6 +268,12 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
           </div>
         )}
 
+        {urlVirtual && !pasado && (
+          <a href={urlVirtual} target="_blank" rel="noopener noreferrer" className="soft-btn soft-btn-primary"
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", maxWidth: escritorio ? 360 : "none", boxSizing: "border-box", textDecoration: "none", margin: escritorio ? "0 0 30px" : "22px 0 0" }}>
+            Entrar al evento
+          </a>
+        )}
         {/* Acciones */}
         <div style={{ display: "flex", justifyContent: escritorio ? "flex-start" : "space-around", gap: escritorio ? 20 : 8, marginTop: escritorio ? 0 : 30 }}>
           <Accion icono={I.ojo} etiqueta="Ver evento" onClick={() => (onVerEvento ? onVerEvento() : nav(`/e/${slug}`))} />

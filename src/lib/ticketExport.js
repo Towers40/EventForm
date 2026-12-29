@@ -24,8 +24,8 @@ export { lugarDe };
 
 // ── Calendario ──────────────────────────────────────────────────────────────
 /** Abre el calendario del dispositivo con el evento ya rellenado. */
-export function addToCalendar(ev, ticketId, urlEvento) {
-  const detalle = `${t("Tu entrada:")} ${ticketId}\n${urlEvento}`;
+export function addToCalendar(ev, ticketId, urlEvento, urlVirtual) {
+  const detalle = [urlVirtual && `${t("Entrar al evento")}: ${urlVirtual}`, `${t("Tu entrada:")} ${ticketId}`, urlEvento].filter(Boolean).join("\n");
   const google = enlaceGoogleCalendar(ev, detalle);
   if (!google) return false; // sin fecha
   // Android: Google Calendar abre el evento listo para guardar.
