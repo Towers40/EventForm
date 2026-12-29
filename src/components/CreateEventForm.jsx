@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { coverImgStyle } from "../lib/images.js";
+import { useFondoBorroso } from "../lib/fondoBorroso.js";
 import LocationSearch from "./LocationSearch.jsx";
 import GlassPopover from "./GlassPopover.jsx";
 import InfoTip from "./InfoTip.jsx";
@@ -106,6 +107,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   const orgCardRef = useRef(null);
   const [fontMenu,    setFontMenu]    = useState(false);
   const [showColor,   setShowColor]   = useState(false);
+  const fondo = useFondoBorroso(showColor || draft.themeBlur ? draft.headerImage : null);
   // Color que da la portada actual. Se guarda aparte del elegido para poder
   // volver a él después de haber tocado otro a mano.
   const [colorPortada, setColorPortada] = useState(null);
@@ -168,6 +170,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
   const visLabel  = esPublico ? "Público" : draft.visibility === "unlisted" ? "Solo enlace" : "Privado";
   const fuente    = getEventFont(draft.fontId || DEFAULT_FONT_ID);
   const tinte     = eventTint(draft.themeColor);
+  // "Fondo borroso": la portada desenfocada en vez de un color.
+  const conBorroso = Boolean(draft.themeBlur && draft.headerImage);
   const initials  = (user?.name || "?").split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
 
   // Al abrir un evento ya creado no se conoce el color de su portada (se
@@ -453,7 +457,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             es la única forma de ver mientras se crea cómo va a quedar el
             evento. Es la MISMA capa que usa la página pública, así que lo que
             se ve aquí es literalmente lo que verá quien lo abra. */}
-        <EventTintLayer tinte={tinte} />
+        <EventTintLayer tinte={tinte} ev={draft} />
         <div className="ce-scroll">
           {/* Título. La flecha de volver vive en el encabezado de la app; solo
               se pinta aquí cuando el formulario se usa fuera de él (bienvenida,
@@ -516,7 +520,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
               <input type="file" accept="image/*" hidden onChange={handleImage} ref={imgRef} />
             </label>
             {draft.headerImage && (
-              <button type="button" className="ef-hover-fill" onClick={() => { setAjustando(false); setColorPortada(null); setNatSize(null); ai.close(); setDraft(p => ({ ...p, headerImage: "", imagePos: { x: 50, y: 50 }, imageZoom: 1, ...(p.themeColorManual ? {} : { themeColor: null }) })); }} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.55)", border: "none", borderRadius: 22, padding: "5px 11px", color: "#fff", fontSize: 12, cursor: "pointer" }}>Quitar</button>
+              <button type="button" className="ef-hover-fill" onClick={() => { setAjustando(false); setColorPortada(null); setNatSize(null); ai.close(); setDraft(p => ({ ...p, headerImage: "", themeBlur: false, imagePos: { x: 50, y: 50 }, imageZoom: 1, ...(p.themeColorManual ? {} : { themeColor: null }) })); }} style={{ position: "absolute", top: 10, right: 10, background: "rgba(0,0,0,0.55)", border: "none", borderRadius: 22, padding: "5px 11px", color: "#fff", fontSize: 12, cursor: "pointer" }}>Quitar</button>
             )}
           </div>
 
@@ -930,16 +934,16 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 <span style={{ flex: 1, fontSize: 15, color: TEXT }}>
                   Color del evento
                   <span style={{ display: "block", fontSize: 12, color: SUB, marginTop: 2 }}>
-                    {!draft.themeColor
+                    {conBorroso ? "Fondo borroso de tu portada" : !draft.themeColor
                       ? "Sin color"
                       : draft.themeColorManual ? "Elegido a mano" : "Tomado de tu portada"}
                   </span>
                 </span>
-                <span aria-label={draft.themeColor ? `Color ${draft.themeColor}` : "Sin color"} style={{
+                <span aria-label={conBorroso ? "Fondo borroso" : draft.themeColor ? `Color ${draft.themeColor}` : "Sin color"} style={{
                   width: 26, height: 26, borderRadius: "50%", flexShrink: 0,
-                  background: tinte ? tinte.hex : "rgba(255,255,255,0.08)",
-                  border: `1px ${tinte ? "solid" : "dashed"} rgba(255,255,255,0.35)`,
-                  boxShadow: tinte ? `0 0 0 4px ${tinte.soft}` : "none",
+                  background: conBorroso && fondo ? `center / cover url("${fondo}")` : tinte ? tinte.hex : "rgba(255,255,255,0.08)",
+                  border: `1px ${tinte || conBorroso ? "solid" : "dashed"} rgba(255,255,255,0.35)`,
+                  boxShadow: tinte && !conBorroso ? `0 0 0 4px ${tinte.soft}` : "none",
                 }} />
                 <span style={{ color: SUB, flexShrink: 0, display: "flex" }}><I.ChevronsUD /></span>
               </div>
@@ -1009,27 +1013,44 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             {/* El de la portada, primero: es el que la app propone sola. */}
             {colorPortada && (
               <button type="button" className="ef-hover-fill"
-                onClick={() => setDraft(p => ({ ...p, themeColor: colorPortada, themeColorManual: false }))}
+                onClick={() => setDraft(p => ({ ...p, themeColor: colorPortada, themeColorManual: false, themeBlur: false }))}
                 style={{
                   width: "100%", display: "flex", alignItems: "center", gap: 12,
                   padding: "8px 12px", marginBottom: 12, borderRadius: 14, cursor: "pointer", textAlign: "left",
-                  background: !draft.themeColorManual && draft.themeColor ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.08)",
+                  background: !conBorroso && !draft.themeColorManual && draft.themeColor ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.08)",
                   border: "none",
                 }}>
                 <span style={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, background: colorPortada, border: "1px solid rgba(255,255,255,0.25)" }} />
                 <span style={{ flex: 1, fontSize: 14.5, color: TEXT, fontWeight: 600 }}>
                   El de tu portada
                 </span>
-                {!draft.themeColorManual && draft.themeColor && <span style={{ color: TEXT, display: "flex" }}><I.Check /></span>}
+                {!conBorroso && !draft.themeColorManual && draft.themeColor && <span style={{ color: TEXT, display: "flex" }}><I.Check /></span>}
+              </button>
+            )}
+            {/* La propia foto, desenfocada, como fondo del evento. */}
+            {draft.headerImage && (
+              <button type="button" className="ef-hover-fill" aria-pressed={conBorroso}
+                onClick={() => setDraft(p => ({ ...p, themeBlur: true, themeColor: colorPortada || p.themeColor || null, themeColorManual: false }))}
+                style={{
+                  width: "100%", display: "flex", alignItems: "center", gap: 12,
+                  padding: "8px 12px", margin: "-4px 0 12px", borderRadius: 14, cursor: "pointer", textAlign: "left",
+                  background: conBorroso ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.08)", border: "none",
+                }}>
+                <span style={{ width: 30, height: 30, borderRadius: "50%", flexShrink: 0, background: fondo ? `center / cover url("${fondo}")` : "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)" }} />
+                <span style={{ flex: 1, fontSize: 14.5, color: TEXT, fontWeight: 600 }}>
+                  Fondo borroso
+                  <span style={{ display: "block", fontSize: 12, fontWeight: 400, color: "rgba(229,238,255,0.64)", marginTop: 1 }}>Tu foto, difuminada</span>
+                </span>
+                {conBorroso && <span style={{ color: TEXT, display: "flex" }}><I.Check /></span>}
               </button>
             )}
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 40px)", justifyContent: "space-between", rowGap: 12 }}>
               {COLORES.map(c => {
-                const activo = draft.themeColorManual && draft.themeColor?.toLowerCase() === c;
+                const activo = !conBorroso && draft.themeColorManual && draft.themeColor?.toLowerCase() === c;
                 return (
                   <button key={c} type="button" aria-label={`Color ${c}`} title={c}
-                    onClick={() => setDraft(p => ({ ...p, themeColor: c, themeColorManual: true }))}
+                    onClick={() => setDraft(p => ({ ...p, themeColor: c, themeColorManual: true, themeBlur: false }))}
                     style={{
                       width: 40, height: 40, borderRadius: "50%", cursor: "pointer", flexShrink: 0,
                       background: c, padding: 0,
@@ -1046,7 +1067,7 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                   campo oculto: el "+" no hacía nada. Ahora es un selector
                   propio (tono + intensidad) que funciona igual en todas partes. */}
               {(() => {
-                const propio = draft.themeColorManual && draft.themeColor && !COLORES.includes(draft.themeColor.toLowerCase());
+                const propio = !conBorroso && draft.themeColorManual && draft.themeColor && !COLORES.includes(draft.themeColor.toLowerCase());
                 return (
                   <button type="button" title="Otro color" aria-label="Elegir otro color" aria-expanded={colorLibre}
                     onClick={() => setColorLibre(v => !v)}
@@ -1060,12 +1081,12 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                   </button>
                 );
               })()}
-              <button type="button" title="Sin color" aria-label="Sin color" aria-pressed={!draft.themeColor}
-                onClick={() => setDraft(p => ({ ...p, themeColor: null, themeColorManual: true }))}
+              <button type="button" title="Sin color" aria-label="Sin color" aria-pressed={!conBorroso && !draft.themeColor}
+                onClick={() => setDraft(p => ({ ...p, themeColor: null, themeColorManual: true, themeBlur: false }))}
                 style={{
                   width: 40, height: 40, borderRadius: "50%", cursor: "pointer", padding: 0, color: "rgba(229,238,255,0.8)",
                   background: "rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "center",
-                  border: !draft.themeColor ? "2px solid #ffffff" : "1px solid rgba(255,255,255,0.2)",
+                  border: !conBorroso && !draft.themeColor ? "2px solid #ffffff" : "1px solid rgba(255,255,255,0.2)",
                 }}>
                 <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M5 19 19 5" /></svg>
               </button>
@@ -1076,11 +1097,11 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
                   <span style={{ width: 36, height: 36, borderRadius: "50%", background: colorDeHsl(tonoLibre, intensidadLibre), flexShrink: 0, border: "2px solid rgba(255,255,255,0.85)" }} />
                   <input type="range" className="ce-hue" min={0} max={359} value={tonoLibre} aria-label="Tono"
-                    onChange={e => { const h = Number(e.target.value); setTonoLibre(h); setDraft(p => ({ ...p, themeColor: colorDeHsl(h, intensidadLibre), themeColorManual: true })); }} />
+                    onChange={e => { const h = Number(e.target.value); setTonoLibre(h); setDraft(p => ({ ...p, themeColor: colorDeHsl(h, intensidadLibre), themeColorManual: true, themeBlur: false })); }} />
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                   {[["Claro", 0], ["Medio", 1], ["Profundo", 2]].map(([etq, i]) => (
-                    <button key={etq} type="button" className="ef-hover-fill" onClick={() => { setIntensidadLibre(i); setDraft(p => ({ ...p, themeColor: colorDeHsl(tonoLibre, i), themeColorManual: true })); }}
+                    <button key={etq} type="button" className="ef-hover-fill" onClick={() => { setIntensidadLibre(i); setDraft(p => ({ ...p, themeColor: colorDeHsl(tonoLibre, i), themeColorManual: true, themeBlur: false })); }}
                       style={{
                         flex: 1, height: 36, borderRadius: 10, cursor: "pointer", fontSize: 13, fontWeight: 500,
                         border: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 6,

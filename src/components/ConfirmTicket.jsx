@@ -129,7 +129,7 @@ export default function ConfirmTicket({ ev, reg, regs, onDone, standalone, tintC
       <div className="tf-screen" style={{ display: "block", overflowY: "auto" }}>
         {/* La entrada llega desde la página del evento: mismo color de fondo,
             para que no parezca que se cambió de aplicación. */}
-        <EventTintLayer tinte={eventTint(tintColor || ev?.themeColor)} />
+        <EventTintLayer tinte={eventTint(tintColor || ev?.themeColor)} ev={ev} />
         {inner}
       </div>
     );

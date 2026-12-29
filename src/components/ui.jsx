@@ -5,6 +5,7 @@
 
 import { COVER_RADIUS, COVER_PAD } from "../lib/ui-tokens.js";
 import { coverImgStyle } from "../lib/images.js";
+import { useFondoBorroso } from "../lib/fondoBorroso.js";
 
 // ── Botón de solo icono ─────────────────────────────────────────────────────
 // Los botones de navegación (volver, inicio, nuevo, compartir) van sin texto en
@@ -153,7 +154,13 @@ export function DataRow({ icon, children, color = "rgba(229,238,255,0.64)", size
 // Manchas muy abiertas del color que domina la portada, fijas sobre el fondo
 // global de la app. La usan la página del evento, la inscripción y la entrada:
 // las tres son el mismo evento y tienen que sentirse igual.
-export function EventTintLayer({ tinte }) {
+// Si el organizador eligió "Fondo borroso" (`ev.themeBlur`), en lugar de las
+// manchas va su portada desenfocada; mientras carga, o si falla, el tinte.
+export function EventTintLayer({ tinte, ev }) {
+  const borroso = useFondoBorroso(ev?.themeBlur ? ev.headerImage : null);
+  if (borroso) return (
+    <div aria-hidden="true" className="ev-borroso" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.42)), url("${borroso}")` }} />
+  );
   if (!tinte) return null;
   return (
     <div aria-hidden="true" style={{

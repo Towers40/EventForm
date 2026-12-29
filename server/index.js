@@ -590,6 +590,7 @@ app.get("/api/auth/my-tickets", requireDb, authMiddleware, async (req, res) => {
           lng: ev.lng ?? null,
           isPaid: Boolean(ev.isPaid) && Number(ev.price) > 0,
           themeColor: ev.themeColor || null,
+          themeBlur: Boolean(ev.themeBlur),
         },
       });
     }
@@ -771,6 +772,7 @@ app.get("/api/public/tickets/:ticketId", requireDb, async (req, res) => {
           // evento, igual que su página.
           fontId: ev.fontId || null,
           themeColor: ev.themeColor || null,
+          themeBlur: Boolean(ev.themeBlur),
         },
       },
     });

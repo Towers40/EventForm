@@ -221,7 +221,7 @@ export default function TypeformRegister({ event, tintColor, onSubmit, onBack, i
   // color del evento sí acompaña, que no depende de leerse.
   return (
     <div className="tf-screen" style={{ display: "block", overflowY: "auto" }}>
-      <EventTintLayer tinte={tinte} />
+      <EventTintLayer tinte={tinte} ev={event} />
       <div style={{ maxWidth: 520, margin: "0 auto", padding: "20px 16px 80px", position: "relative", zIndex: 1 }}>
 
         {/* Header */}

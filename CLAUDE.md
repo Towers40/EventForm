@@ -122,6 +122,11 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   primero de la fila y le manda el correo; "Dar cupo" en Inscritos lo hace a mano.
 * **Editar desde la página pública:** `/e/:slug` muestra "Editar evento" solo a
   su organizador; abre `/app?editar=<id>` (HostApp) y "volver" regresa al evento.
+* **Fondo borroso** (`themeBlur` en el evento): opción en Color del evento. La
+  portada se desenfoca UNA vez en un lienzo de 72 px (`src/lib/fondoBorroso.js`,
+  con tope de luminosidad para que se lea el texto blanco) y `EventTintLayer` la
+  estira. Nunca `filter: blur()` a pantalla completa. Elegir un color lo quita;
+  `themeColor` se conserva de respaldo.
 * **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
   ni IP, ni cuenta, ni cookie). Lo suma `POST /api/public/events/:slug/view`
   desde `/e/:slug`, una vez por pestaña (en memoria), sin contar al organizador.

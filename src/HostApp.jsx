@@ -1252,7 +1252,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
     <div style={{ maxWidth: 540, margin: "0 auto", paddingBottom: 80, position: "relative", zIndex: 1 }}>
       {/* El segundo paso de la creación también se tiñe con el color del
           evento: es la misma pantalla de trabajo y tiene que verse lo mismo. */}
-      <EventTintLayer tinte={eventTint(draft.themeColor)} />
+      <EventTintLayer tinte={eventTint(draft.themeColor)} ev={draft} />
 
       {/* ── Encabezado del evento ── */}
       <div className="panel-card" style={{ marginBottom: 20, overflow: "hidden" }}>
@@ -1262,6 +1262,7 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
             ...p, headerImage,
             // Un color elegido a mano no se pisa al cambiar de portada.
             themeColor: p.themeColorManual ? p.themeColor : (themeColor ?? null),
+            themeBlur: Boolean(p.themeBlur && headerImage),
           }))}
         />
         {/* Título y descripción con la letra del evento: aquí se escribe lo

@@ -8,7 +8,7 @@ import { addToCalendar, downloadTicketPdf, fechaLarga, hora12, lugarDe } from ".
 import { publicBaseUrl } from "../lib/platform.js";
 import { qrUrlFor } from "./PendingQr.jsx";
 import { useIsDesktop } from "../lib/useMediaQuery.js";
-import { SHARE_PATHS } from "./ui.jsx";
+import { SHARE_PATHS, EventTintLayer } from "./ui.jsx";
 import { t } from "../lib/i18n.js";
 import { holderName } from "../../shared/profileFields.js";
 
@@ -164,7 +164,7 @@ export default function TicketWallet({ grupo, token, onClose, onCancel, onCancel
     <div role="dialog" aria-modal="true" aria-label={`Entrada: ${ev.title || "evento"}`}
       style={{ position: "fixed", inset: 0, zIndex: 400, background: "#0b0b0d", overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch" }}>
       {/* Tinte del evento arriba, como en su página. */}
-      <div aria-hidden="true" style={{ position: "absolute", inset: "0 0 auto 0", height: 420, background: tinte ? tinte.glow : "linear-gradient(180deg, rgba(255,255,255,0.14), transparent)", pointerEvents: "none" }} />
+      {ev.themeBlur ? <EventTintLayer tinte={tinte} ev={ev} /> : <div aria-hidden="true" style={{ position: "absolute", inset: "0 0 auto 0", height: 420, background: tinte ? tinte.glow : "linear-gradient(180deg, rgba(255,255,255,0.14), transparent)", pointerEvents: "none" }} />}
 
       <div style={{ position: "relative", maxWidth: escritorio ? 1040 : 460, margin: "0 auto", padding: escritorio ? "calc(24px + var(--ef-top-offset, 0px)) 40px 48px" : "calc(14px + var(--ef-top-offset, 0px) + env(safe-area-inset-top)) 18px 40px" }}>
         {onClose ? <button type="button" onClick={onClose} aria-label="Cerrar entrada"

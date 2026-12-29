@@ -58,7 +58,7 @@ export default function TicketPage() {
 
   return (
     <div className="tf-screen" style={{ display: "block", overflowY: "auto", minHeight: "100dvh" }}>
-      <EventTintLayer tinte={eventTint(ev?.themeColor)} />
+      <EventTintLayer tinte={eventTint(ev?.themeColor)} ev={ev} />
       <div style={{ maxWidth: 460, margin: "0 auto", padding: "32px 16px 60px", position: "relative", zIndex: 1 }}>
         {/* La marca queda FUERA de la letra del evento: es de la app. */}
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 22 }}>
