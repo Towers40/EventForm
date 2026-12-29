@@ -5,6 +5,7 @@ import LocationSearch from "./LocationSearch.jsx";
 import GlassPopover from "./GlassPopover.jsx";
 import InfoTip from "./InfoTip.jsx";
 import EventDateSheet from "./EventDateSheet.jsx";
+import { duracionEvento } from "../lib/datetime.js";
 import { SOCIALS, socialUrl } from "../lib/socials.jsx";
 import { uploadImage } from "../lib/upload.js";
 import { dominantColorFromFile, dominantColorFromUrl, eventTint } from "../lib/dominantColor.js";
@@ -140,6 +141,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
         ? (draft.endTime || null)
         : fmtDateTime(draft.endDate, draft.endTime))
     : null;
+
+  const duracion  = duracionEvento(draft);
 
   const locLabel  = draft.location && draft.address && !draft.address.startsWith(draft.location) ? `${draft.location} · ${draft.address}` : (draft.address || draft.location || "");
   const capVal    = draft.capacityNum;
@@ -644,8 +647,15 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
             )}
           </div>
 
-          {/* ── Date card ── */}
-          <div style={cardStyle}>
+          {/* ── Date card ── La duración va sobre la línea que separa Inicio y
+              Fin: se ve sin ocupar una fila más. */}
+          <div style={{ ...cardStyle, position: "relative" }}>
+            {duracion && (
+              <span className="ce-duracion" title="Duración del evento">
+                <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                <span translate="no">{duracion}</span>
+              </span>
+            )}
             {/* Inicio */}
             <button type="button" className="ef-hover-fill" onClick={() => setParteFecha("inicio")}
               style={{ width: "100%", background: "none", border: "none", padding: 0, cursor: "pointer", display: "block", ...rowDivider, textAlign: "left" }}>

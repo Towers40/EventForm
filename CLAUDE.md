@@ -194,12 +194,14 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   tocar fuera lo repliega sin que se mueva lo tocado. "Ilimitada" en Capacidad
   cierra la ventana. Precio = "Precio entrada" con `IcoBoleta` (`brand.jsx`).
   Las aclaraciones van en una "i" (`InfoTip.jsx`), no como texto en la tarjeta.
-  En Publicación (Builder) visibilidad y gratis/de pago son botones de vidrio
-  gris (`.vidrio-btn`), todos del mismo color; el elegido, con contorno blanco.
+  En Publicación (Builder) la visibilidad es una fila que abre un menú flotante
+  (`GlassPopover` con `menu`; elegir cierra). El precio NO va ahí: solo en Crear
+  evento.
 * **Fecha y hora (Crear evento):** `EventDateSheet.jsx`, una hoja con dos mitades
   (Inicio / Fin) y pastilla que se desliza; "Listo" en el inicio pasa al fin.
   Nada se elige solo: "Listo" va gris hasta tocar día Y hora, en cada mitad. La
-  página de debajo no se mueve (`useScrollLock`).
+  página de debajo no se mueve (`useScrollLock`). La duración (`duracionEvento`, `datetime.js`)
+  va sobre la línea entre Inicio y Fin y junto a "¿Cuándo termina?"; sin fila propia.
 * **Categoría por defecto:** `guessCategory` (`src/lib/categoryGuess.js`) la
   deduce del nombre y la descripción en Publicación, sin IA. Nunca cambia una
   elegida a mano, por la IA de la portada o de un evento ya publicado.

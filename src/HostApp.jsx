@@ -42,7 +42,8 @@ import { guessCategory } from "./lib/categoryGuess.js";
 import { CategoryIcon } from "./lib/categoryIcons.jsx";
 import { eventFontProps, getEventFont, loadEventFont } from "./lib/fonts.js";
 import { eventTint } from "./lib/dominantColor.js";
-import { getLocale } from "./lib/i18n.js";
+import { getLocale, t } from "./lib/i18n.js";
+import GlassPopover from "./components/GlassPopover.jsx";
 import TermsUpdateCard from "./components/TermsUpdateCard.jsx";
 import LegalLinks from "./legal/LegalLinks.jsx";
 import { BarraProgreso } from "./lib/astryx.jsx";
@@ -567,6 +568,13 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
       alert("Escribe la pregunta del campo sin título o elimínalo.");
       return;
     }
+    // De pago sin valor (borradores antiguos): el precio se pone en el paso anterior.
+    if (draft.isPaid && !(Number(draft.price) > 0)) {
+      alert("Escribe el precio de la entrada o desactívalo si es gratis.");
+      setView("create_wizard");
+      pushHistory("create_wizard", evId);
+      return;
+    }
     const toSave = { ...draft, slug: draft.slug || makeSlug(draft.title) };
     delete toSave.categoryAuto; // solo sirve mientras se edita
     try {
@@ -1072,6 +1080,8 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
     if (c && c !== draft.category) setDraft((p) => ({ ...p, category: c, categoryAuto: c }));
   }, [draft.title, draft.eventDescription, draft.category, draft.categoryAuto, setDraft]);
   const [showLoc, setShowLoc] = useState(false);
+  const [showVis, setShowVis] = useState(false);
+  const visRef = useRef(null);
   const [dragId, setDragId] = useState(null);
   const itemRefs = useRef(new Map());
   const updateOptions = (fid, options) => onUpdate(fid, { options });
@@ -1569,22 +1579,32 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
           Publicación
         </h3>
 
-        {/* Visibilidad: tres botones a la vista, sin desplegar nada */}
+        {/* Visibilidad: menú que flota junto a su fila, sin mover la página */}
         <div style={{ marginBottom: 20 }}>
           <label style={bldLabel}>Visibilidad</label>
-          <div role="group" aria-label="Visibilidad" style={{ display: "flex", gap: 8 }}>
-            {VIS_OPTIONS.map((o) => (
-              <button key={o.value} type="button" className="vidrio-btn" aria-pressed={o.value === visActual.value}
-                onClick={() => setDraft((p) => ({ ...p, visibility: o.value }))}>
-                {o.label}
-              </button>
-            ))}
-          </div>
-          <p style={{ margin: "8px 2px 0", fontSize: 13, color: "var(--tf-muted)" }}>{visActual.desc}</p>
+          <button ref={visRef} type="button" className="ef-hover-fill" aria-haspopup="listbox" aria-expanded={showVis} aria-label={`${t("Visibilidad")}: ${t(visActual.label)}`} onClick={() => setShowVis(true)}
+            style={{ width: "100%", minHeight: 60, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 14, textAlign: "left", padding: "8px 16px 8px 10px", border: "none", borderRadius: 16, background: "var(--tf-field)", color: "#fff", cursor: "pointer", fontFamily: "inherit" }}>
+            <span style={{ width: 40, height: 40, borderRadius: 12, background: "var(--tf-surface-2)", display: "grid", placeItems: "center", flexShrink: 0 }}>{visActual.icon}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 500 }}>{visActual.label}</span>
+              <span style={{ display: "block", fontSize: 13, color: "var(--tf-muted)", marginTop: 1 }}>{visActual.desc}</span>
+            </span>
+            <Chevron open={showVis} />
+          </button>
+          {showVis && (
+            <GlassPopover menu anchorRef={visRef} titulo="Visibilidad" onClose={() => setShowVis(false)}>
+              <div role="listbox" aria-label="Visibilidad">
+                {VIS_OPTIONS.map((o) => (
+                  <MenuFila key={o.value} icon={o.icon} label={o.label} desc={o.desc} active={o.value === visActual.value}
+                    onClick={() => { setDraft((p) => ({ ...p, visibility: o.value })); setShowVis(false); }} />
+                ))}
+              </div>
+            </GlassPopover>
+          )}
         </div>
 
-        {/* Category */}
-        <div style={{ marginBottom: 20 }}>
+        {/* Category (el precio se pone en el paso anterior, Crear evento) */}
+        <div>
           <label style={bldLabel}>Categoría</label>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))", gap: 8 }}>
             {DISCOVER_CATEGORIES.map(c => {
@@ -1610,45 +1630,6 @@ function Builder({ draft, setDraft, editFid, setEditFid, onAdd, onUpdate, onDele
           </div>
           {draft.category && draft.category === draft.categoryAuto && (
             <p style={{ margin: "8px 2px 0", fontSize: 13, color: "var(--tf-muted)" }}>Elegida según el nombre y la descripción. Puedes cambiarla.</p>
-          )}
-        </div>
-
-        {/* Price */}
-        <div>
-          <label style={bldLabel}>Precio de entrada</label>
-          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-            {[
-              { key: false, label: "Gratis" },
-              { key: true,  label: "De pago" },
-            ].map(opt => {
-              const active = !!draft.isPaid === opt.key;
-              return (
-                <button key={String(opt.key)} type="button" className="vidrio-btn" aria-pressed={active}
-                  onClick={() => opt.key ? setDraft(p => ({ ...p, isPaid: true, priceType: "paid" })) : setDraft(p => ({ ...p, isPaid: false, priceType: "free", price: null }))}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-          {draft.isPaid && (
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: 14, fontWeight: 700, color: "rgba(229,238,255,0.5)", whiteSpace: "nowrap" }}>COP</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="0"
-                step="1000"
-                placeholder="Precio de entrada"
-                value={draft.price || ""}
-                onChange={e => setDraft(p => ({ ...p, price: e.target.value ? Number(e.target.value) : null }))}
-                style={{
-                  flex: 1, border: "1px solid rgba(255,255,255,0.11)", borderRadius: 14,
-                  padding: "11px 14px", fontSize: 16, color: "#ffffff",
-                  background: "rgba(255,255,255,0.11)", outline: "none", fontFamily: "inherit",
-                }}
-              />
-            </div>
           )}
         </div>
       </div>

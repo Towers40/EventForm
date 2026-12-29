@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { resolveLimit, hoursFor, minutesFor, clampToLimit, MINUTE_VALUES, MINUTE_STEP } from "../lib/datetime.js";
+import { resolveLimit, hoursFor, minutesFor, clampToLimit, MINUTE_VALUES, MINUTE_STEP, duracionEvento } from "../lib/datetime.js";
 import { CalendarioMes } from "../lib/astryx.jsx";
 import { useScrollLock } from "../lib/useScrollLock.js";
 import { mes, dia } from "../lib/i18n.js";
@@ -166,6 +166,7 @@ export default function EventDateSheet({ draft, setDraft, parte, setParte, onClo
     return { ...p, endDate: f || "", endTime: time };
   });
 
+  const duracion = duracionEvento(draft);
   const falta = !fecha && !hora ? "Elige el día y la hora" : !fecha ? "Elige el día" : "Elige la hora";
   const mitades = [
     { id: "inicio", titulo: "Inicio", valor: resumen(draft.startDate, draft.startTime), ok: inicioListo },
@@ -185,7 +186,10 @@ export default function EventDateSheet({ draft, setDraft, parte, setParte, onClo
           ))}
         </div>
         <div key={parte} className={`dtp-panel${desliza ? (enInicio ? " dtp-panel--izq" : " dtp-panel--der") : ""}`}>
-          <p className="dtp-hoja-titulo" aria-live="polite">{enInicio ? "¿Cuándo empieza?" : "¿Cuándo termina?"}</p>
+          <p className="dtp-hoja-titulo" aria-live="polite">
+            <span>{enInicio ? "¿Cuándo empieza?" : "¿Cuándo termina?"}</span>
+            {!enInicio && duracion && <span className="dtp-duracion"><span>Dura</span> <span translate="no">{duracion}</span></span>}
+          </p>
           <Panel fecha={fecha} hora={hora} limite={limite}
             mesInicial={enInicio ? limite.date : draft.startDate || limite.date}
             horaSugerida={enInicio ? "20:00" : masUnaHora(draft.startTime || "20:00")}

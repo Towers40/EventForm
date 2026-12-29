@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 // Límites de fecha y hora de los selectores.
 //
 // Los dos selectores acotaban solo el DÍA: en el día de hoy seguían ofreciendo
@@ -75,4 +77,17 @@ export function clampToLimit({ date, time }, limit) {
   if (d > limit.date) return { date: d, time: time || "00:00" };
   const t = time && time >= limit.time ? time : limit.time;
   return { date: d, time: t };
+}
+
+/**
+ * Cuánto dura el evento: "3 h 30 min", "2 días 4 h". "" si falta algún dato o
+ * el fin no es posterior al inicio.
+ */
+export function duracionEvento({ startDate, startTime, endDate, endTime } = {}) {
+  if (!startDate || !startTime || !endDate || !endTime) return "";
+  const enMin = (f, h) => Date.parse(`${f}T${h.slice(0, 5)}:00Z`) / 60000;
+  const total = enMin(endDate, endTime) - enMin(startDate, startTime);
+  if (!(total > 0)) return "";
+  const d = Math.floor(total / 1440), h = Math.floor((total % 1440) / 60), m = total % 60;
+  return [d && `${d} ${t(d === 1 ? "día" : "días")}`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(" ");
 }

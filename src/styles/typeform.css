@@ -372,20 +372,13 @@ body::after {
 @media (prefers-reduced-motion: reduce) { .glass-pop { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { .glass-pop { background: rgb(38, 40, 46); } }
 
-/* Botones de vidrio gris (Publicación: visibilidad, gratis / de pago). Todos
-   del mismo color; el elegido se distingue por el contorno y el texto. */
-.vidrio-btn {
-  flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 8px; border-radius: 14px; cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.12); color: rgba(229, 238, 255, 0.64);
-  font: inherit; font-size: 15px; font-weight: 500;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.09) 60%, rgba(255, 255, 255, 0.13));
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-  backdrop-filter: blur(18px) saturate(170%);
-  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.2), inset -1px -1px 0 rgba(255, 255, 255, 0.06);
-  transition: box-shadow 0.15s ease;
+/* Duración sobre la línea entre Inicio y Fin (Crear evento). */
+.ce-duracion {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 8px; white-space: nowrap;
+  background: #2a2d31; color: #fff; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.vidrio-btn[aria-pressed="true"] { border-color: #fff; color: #fff; font-weight: 600; }
-.vidrio-btn:active { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.16); }
+.dtp-duracion { margin-left: 8px; color: var(--tf-muted); font-weight: 500; white-space: nowrap; }
 
 /* Precio editable en su propia fila (Crear evento). */
 .ce-precio {
@@ -1303,11 +1296,10 @@ select:-webkit-autofill {
   .ef-fila:hover { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.06); }
   .ef-fila input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):hover { box-shadow: none; }
   .info-tip:hover { color: #fff; }
-  .vidrio-btn:hover { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.1); }
   .dtp-rueda-lista > div:hover { color: #fff; }
   .dtp-mitades button:not(:disabled, [aria-selected="true"]):hover { background: rgba(255, 255, 255, 0.08); }
   .glass-pop-ops button:not([aria-pressed="true"]):hover { background: rgba(255, 255, 255, 0.18); }
-  .ef-hover-fill:active, .vidrio-btn:active { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.16); }
+  .ef-hover-fill:active { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.16); }
   .soft-btn.ef-hover-fill:hover { box-shadow: inset 0 0 0 999px rgba(255,255,255,0.08); }
   .ef-pill:hover { background: rgba(255,255,255,0.14); }
   .ef-pill-on:hover { background: #e9edf5; }
