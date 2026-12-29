@@ -75,7 +75,9 @@ const LOGO = (() => {
   console.warn("Correos: no se encontró server/assets/scanin-logo.png");
   return null;
 })();
-export const PUBLIC_WEB = /^https:\/\//.test(APP_URL) ? APP_URL.replace(/\/+$/, "") : "https://event-form-navy.vercel.app";
+// Solo el dominio: en Vercel APP_URL termina en "/app" y con esa ruta la letra,
+// el logo y el enlace del calendario no existirían.
+export const PUBLIC_WEB = /^https:\/\//.test(APP_URL) ? new URL(APP_URL).origin : "https://event-form-navy.vercel.app";
 const LOGO_SRC = LOGO ? `cid:${LOGO_CID}` : `${PUBLIC_WEB}/brand/scanin-logo.png`;
 
 // Misma letra que la app (Onest, servida desde nuestro dominio). La muestran
