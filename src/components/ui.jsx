@@ -159,7 +159,10 @@ export function DataRow({ icon, children, color = "rgba(229,238,255,0.64)", size
 export function EventTintLayer({ tinte, ev }) {
   const borroso = useFondoBorroso(ev?.themeBlur ? ev.headerImage : null);
   if (borroso) return (
-    <div aria-hidden="true" className="ev-borroso" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.42)), url("${borroso}")` }} />
+    <div aria-hidden="true" className="ev-borroso" style={{
+      backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.08), rgba(0,0,0,0.38)), url("${borroso}")`,
+      backgroundPosition: `${ev.imagePos?.x ?? 50}% ${ev.imagePos?.y ?? 50}%`,
+    }} />
   );
   if (!tinte) return null;
   return (

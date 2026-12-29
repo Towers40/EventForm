@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { usePasos } from "../lib/usePasos.js";
 import { api, apiEnabled } from "../lib/api.js";
 import "../styles/typeform.css";
 import PosterMarquee from "../components/PosterMarquee.jsx";
@@ -24,7 +25,7 @@ export default function LoginPage() {
   const escritorio = useIsDesktop();
   const { login, loginWithToken } = useAuth();
   const nav = useNavigate();
-  const [mode, setMode] = useState("login");
+  const [mode, pasos] = usePasos("login"); // cada modo es un paso del historial
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -73,7 +74,7 @@ export default function LoginPage() {
       } else {
         setMsg(`Código enviado a ${email}. Revisa tu bandeja de entrada y spam.`);
       }
-      setMode("reset");
+      if (mode !== "reset") pasos.ir("reset");
     } catch (ex) {
       setErr(ex.message || "Error al enviar el código");
     } finally {
@@ -120,8 +121,8 @@ export default function LoginPage() {
         {/* ── LOGIN ── */}
         {mode === "login" && (
           <>
-            <button type="button" onClick={() => nav("/app")} style={{ background: "none", border: "none", color: "#8fa3b1", cursor: "pointer", fontSize: 13, fontWeight: 600, padding: "0 0 20px", display: "block" }}>
-              ← Inicio
+            <button type="button" onClick={() => nav(window.history.state?.idx > 0 ? -1 : "/app")} style={{ background: "none", border: "none", color: "#8fa3b1", cursor: "pointer", fontSize: 13, fontWeight: 600, padding: "0 0 20px", display: "block" }}>
+              ← Volver
             </button>
             <h1 className="tf-question">Inicia sesión</h1>
             <p className="tf-hint">Accede a tu cuenta de Scan In.</p>
@@ -151,7 +152,7 @@ export default function LoginPage() {
                 </button>
               </div>
               <div style={{ marginBottom: 24 }}>
-                <button type="button" onClick={() => { setMode("forgot"); setErr(""); }} style={{ background: "none", border: "none", color: "#34d399", fontSize: 13, cursor: "pointer", fontWeight: 700, padding: 0, textDecoration: "underline", textUnderlineOffset: 3 }}>
+                <button type="button" onClick={() => { pasos.ir("forgot"); setErr(""); }} style={{ background: "none", border: "none", color: "#34d399", fontSize: 13, cursor: "pointer", fontWeight: 700, padding: 0, textDecoration: "underline", textUnderlineOffset: 3 }}>
                   ¿Olvidaste tu contraseña?
                 </button>
               </div>
@@ -174,7 +175,7 @@ export default function LoginPage() {
         {/* ── OLVIDÉ CONTRASEÑA ── */}
         {mode === "forgot" && (
           <>
-            <button type="button" onClick={() => { setMode("login"); setErr(""); }} style={{ background: "none", border: "none", color: "#8fa3b1", cursor: "pointer", fontSize: 13, marginBottom: 28, padding: 0 }}>
+            <button type="button" onClick={() => { pasos.volver("login"); setErr(""); }} style={{ background: "none", border: "none", color: "#8fa3b1", cursor: "pointer", fontSize: 13, marginBottom: 28, padding: 0 }}>
               ← Volver al login
             </button>
             <h1 className="tf-question">¿Olvidaste tu contraseña?</h1>
@@ -200,6 +201,9 @@ export default function LoginPage() {
         {/* ── RESTABLECER ── */}
         {mode === "reset" && (
           <>
+            <button type="button" onClick={() => { pasos.volver("forgot"); setErr(""); }} style={{ background: "none", border: "none", color: "#8fa3b1", cursor: "pointer", fontSize: 13, marginBottom: 28, padding: 0, display: "block" }}>
+              ← Volver
+            </button>
             <div style={{ marginBottom: 20, color: "#6ee7b7" }}><IcoMailbox size={44} stroke={1.6} /></div>
             <h1 className="tf-question">Nueva contraseña</h1>
             <p className="tf-hint" style={{ marginBottom: 8 }}>Ingresa el código de 6 dígitos enviado a</p>

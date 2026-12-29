@@ -6,7 +6,8 @@ import { EVENT_TYPE_OTHER, EVENT_TYPE_PRESETS } from "../lib/colombia.js";
 import { searchPlacesInColombia } from "../lib/geocoding.js";
 import { VERDE_CORPORATIVO } from "../lib/theme.js";
 import { ScanInLogo } from "../lib/brand.jsx";
-import { Glyph, IcoAlert, IcoMailbox } from "./ui.jsx";
+import { Glyph, IcoAlert, IcoMailbox, IconButton, IcoBack } from "./ui.jsx";
+import { usePasos } from "../lib/usePasos.js";
 import { api } from "../lib/api.js";
 import { dominantColorFromFile } from "../lib/dominantColor.js";
 import DateTimePicker from "./DateTimePicker.jsx";
@@ -291,13 +292,22 @@ function splitLocalDateTime(value) {
   return { date, time: timeWithSeconds.slice(0, 5) };
 }
 
+// Lo escrito antes de tener cuenta, mientras dure la pestaña: así no se pierde
+// al ir a iniciar sesión y volver, ni al recargar. HostApp lo borra al entrar.
+const GUARDADO = "ef_alta";
+function leerGuardado() {
+  try { return JSON.parse(sessionStorage.getItem(GUARDADO)) || {}; } catch { return {}; }
+}
+
 // phase: 0=bienvenida, 1–6=wizard, 7=crear cuenta, 8=verificar correo
 export default function OnboardingFlow({ onDraftReady }) {
   const { register, loginWithToken } = useAuth();
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const [phase, setPhase] = useState(() => searchParams.get("register") === "1" ? 7 : 0);
+  const [guardado] = useState(leerGuardado);
+  const [phase, pasos] = usePasos(searchParams.get("register") === "1" ? 7 : 0,
+    (p) => p !== 8 || Boolean(guardado.correo));
   const [animClass, setAnimClass] = useState("tf-fade");
 
   const [draft, setDraft] = useState({
@@ -323,6 +333,7 @@ export default function OnboardingFlow({ onDraftReady }) {
     fields: [],
     registrations: [],
     eventDescription: "",
+    ...guardado.draft,
   });
 
   const [skipWizard, setSkipWizard] = useState(false);
@@ -332,7 +343,7 @@ export default function OnboardingFlow({ onDraftReady }) {
   const [acErr, setAcErr] = useState("");
   const [acTerms, setAcTerms] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [pendingEmail, setPendingEmail] = useState("");
+  const [pendingEmail, setPendingEmail] = useState(guardado.correo || "");
   const [digits, setDigits] = useState(() => Array(CODE_LEN).fill(""));
   const [codeErr, setCodeErr] = useState("");
   const [codeBusy, setCodeBusy] = useState(false);
@@ -340,10 +351,34 @@ export default function OnboardingFlow({ onDraftReady }) {
   const [dateErr, setDateErr] = useState("");
   const digitRefs = useRef([]);
 
+  useEffect(() => {
+    const id = setTimeout(() => {
+      try { sessionStorage.setItem(GUARDADO, JSON.stringify({ draft, correo: pendingEmail })); } catch { /* sin espacio */ }
+    }, 300);
+    return () => clearTimeout(id);
+  }, [draft, pendingEmail]);
+
+  const tieneEvento = Boolean(draft.title?.trim());
+  // De "Crea tu cuenta" se vuelve al evento (o a donde se estaba); del código,
+  // a los datos de la cuenta por si el correo estaba mal escrito.
+  const atras = () => {
+    setAcErr(""); setCodeErr("");
+    if (phase === 7 && !tieneEvento && !window.history.state?.efPropio && window.history.state?.idx > 0) nav(-1);
+    else pasos.volver(phase === 8 ? 7 : phase === 7 && tieneEvento ? 10 : 0);
+  };
+  // Quien ya tiene cuenta entra y se encuentra el evento que estaba creando.
+  const irALogin = () => {
+    if (tieneEvento) {
+      try { localStorage.setItem("ef_pending_draft", JSON.stringify({ ...draft, date: draft.startDate || draft.date })); } catch { /* sin espacio */ }
+    }
+    nav("/login");
+  };
+
   const go = (next) => {
     setAnimClass("tf-fade-out");
     setTimeout(() => {
-      setPhase(next);
+      pasos.ir(next);
+      window.scrollTo(0, 0);
       setAnimClass("tf-fade");
     }, 220);
   };
@@ -421,7 +456,7 @@ export default function OnboardingFlow({ onDraftReady }) {
     go(phase + 1);
   };
 
-  const back = () => go(phase <= 1 ? 0 : phase - 1);
+  const back = () => pasos.volver(phase <= 1 ? 0 : phase - 1);
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -525,7 +560,7 @@ export default function OnboardingFlow({ onDraftReady }) {
         draft={draft}
         setDraft={setDraft}
         onDone={(d) => { setDraft(d); go(7); }}
-        onCancel={() => go(0)}
+        onCancel={() => pasos.volver(0)}
         user={null}
         avatarUrl={null}
       />
@@ -550,6 +585,19 @@ export default function OnboardingFlow({ onDraftReady }) {
 
       {phase > 0 && (
         <BarraProgreso valor={progressPct} max={100} alto={3} etiqueta="Progreso del registro" />
+      )}
+
+      {phase >= 7 && (
+        <div className="ef-safe-top" style={{ position: "relative", zIndex: 2, paddingLeft: 16, paddingRight: 16 }}>
+          <div style={{ paddingTop: 14, display: "flex", alignItems: "center", gap: 10 }}>
+            <IconButton title="Volver" tone="soft" onClick={atras}><IcoBack /></IconButton>
+            {phase === 7 && tieneEvento && (
+              <button type="button" onClick={atras} style={{ background: "none", border: "none", padding: "10px 4px", color: "var(--tf-text)", fontSize: 15, fontWeight: 600, cursor: "pointer" }}>
+                Volver al evento
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       <div
@@ -901,8 +949,8 @@ export default function OnboardingFlow({ onDraftReady }) {
             </button>
 
             <div style={{ marginTop: 24, textAlign: "center" }}>
-              <button type="button" onClick={() => nav("/login")}
-                style={{ background: "none", border: "none", color: "#1b1d21", fontWeight: 700, cursor: "pointer", fontSize: 14, textDecoration: "underline", textUnderlineOffset: 3 }}>
+              <button type="button" onClick={irALogin}
+                style={{ background: "none", border: "none", color: "var(--tf-text)", fontWeight: 700, cursor: "pointer", fontSize: 14, textDecoration: "underline", textUnderlineOffset: 3 }}>
                 Ya tengo cuenta → Iniciar sesión
               </button>
             </div>
@@ -978,7 +1026,7 @@ export default function OnboardingFlow({ onDraftReady }) {
             </div>
 
             <div style={{ marginTop: 20 }}>
-              <button type="button" onClick={() => nav("/login")}
+              <button type="button" onClick={irALogin}
                 style={{ background: "none", border: "none", color: "#8fa3b1", cursor: "pointer", fontSize: 12 }}>
                 Ir al inicio de sesión
               </button>

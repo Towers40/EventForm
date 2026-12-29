@@ -123,10 +123,17 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
 * **Editar desde la página pública:** `/e/:slug` muestra "Editar evento" solo a
   su organizador; abre `/app?editar=<id>` (HostApp) y "volver" regresa al evento.
 * **Fondo borroso** (`themeBlur` en el evento): opción en Color del evento. La
-  portada se desenfoca UNA vez en un lienzo de 72 px (`src/lib/fondoBorroso.js`,
-  con tope de luminosidad para que se lea el texto blanco) y `EventTintLayer` la
-  estira. Nunca `filter: blur()` a pantalla completa. Elegir un color lo quita;
-  `themeColor` se conserva de respaldo.
+  FOTO de portada, reconocible pero desenfocada, llena el fondo (un desenfoque
+  fuerte la dejaba en manchas de color: no volver a subirlo). Se desenfoca UNA
+  vez en un lienzo de 256 px (`src/lib/fondoBorroso.js`, con tope de luminosidad
+  para que se lea el texto blanco) y `EventTintLayer` la estira. Nunca
+  `filter: blur()` a pantalla completa. Elegir un color lo quita; `themeColor`
+  se conserva de respaldo.
+* **Volver atrás siempre** (`src/lib/usePasos.js`): pantallas que cambian sin
+  cambiar de URL (alta sin cuenta, login, evento → inscripción → entrada) son
+  pasos del historial; flecha, botón del navegador y gesto hacen lo mismo. Toda
+  pantalla nueva así usa `usePasos`, no un `useState`. El evento creado sin
+  cuenta vive en `sessionStorage` `ef_alta` hasta entrar.
 * **Visitas:** contador anónimo `events.views` / `views_since` (solo un número;
   ni IP, ni cuenta, ni cookie). Lo suma `POST /api/public/events/:slug/view`
   desde `/e/:slug`, una vez por pestaña (en memoria), sin contar al organizador.

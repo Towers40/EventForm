@@ -9,6 +9,7 @@ import { isSoldOut, waitlistOpen, getCapacityMax } from "../lib/capacity.js";
 import { validateRegistrationForm } from "../lib/tickets.js";
 import { prefillFromProfile } from "../../shared/profileFields.js";
 import { eventSocials } from "../lib/socials.jsx";
+import { usePasos } from "../lib/usePasos.js";
 import { IconButton, IcoBack, IcoShare, IcoMail, IcoQr, EventCover, CopiedToast, AttendeeStack, EventTintLayer } from "../components/ui.jsx";
 import LocationMap, { DirectionsChip } from "../components/LocationMap.jsx";
 import { eventTint, dominantColorFromUrl } from "../lib/dominantColor.js";
@@ -153,7 +154,8 @@ export default function PublicEventPage() {
   // tarjeta de registro muestra "Comprobando…" en vez de "Registrarse" (evita
   // el parpadeo en móvil, donde la entrada se resuelve por API, no localStorage).
   const [regLoading, setRegLoading] = useState(true);
-  const [phase, setPhase]          = useState("event");
+  // evento → inscripción → entrada: "atrás" vuelve al evento, no sale de él.
+  const [phase, pasos]             = usePasos("event");
   const [ticketNuevo, setTicketNuevo] = useState(false); // recién inscrito
   const [err, setErr]              = useState("");
   const [refreshTick, setRefreshTick] = useState(0); // fuerza recarga del estado
@@ -314,13 +316,17 @@ export default function PublicEventPage() {
       // poder pintarlas todas sin volver a pedirlas.
       const all = registrations?.length ? registrations : [registration];
       localStorage.setItem(`ef_ticket_${slug}`, JSON.stringify({ ...registration, _event: snap, _all: all }));
-      setReg(registration); setRegs(all); setTicketNuevo(true); setPhase("ticket"); return;
+      setReg(registration); setRegs(all); setTicketNuevo(true); verEntradaNueva(); return;
     }
     const ev   = loadEvents().find(e => e.slug === slug);
     const ticket = { id: "TICKET-" + Math.random().toString(36).slice(2, 10).toUpperCase(), eventId: ev.id, data: payload.form, ts: Date.now(), used: false };
     localStorage.setItem(`ef_ticket_${slug}`, JSON.stringify(ticket));
-    setReg(ticket); setTicketNuevo(true); setPhase("ticket");
+    setReg(ticket); setTicketNuevo(true); verEntradaNueva();
   };
+
+  // Tras inscribirse, la entrada ocupa el paso del formulario: "atrás" lleva al
+  // evento y no a un formulario ya enviado.
+  const verEntradaNueva = () => (phase === "register" ? pasos.cambiar("ticket") : pasos.ir("ticket"));
 
   // Cancela UNA entrada (con varias, las demás siguen activas).
   const handleCancel = async (id = reg?.id) => {
@@ -331,7 +337,7 @@ export default function PublicEventPage() {
       const key = `ef_ticket_${slug}`;
       if (!quedan.length) {
         localStorage.removeItem(key);
-        setReg(null); setRegs(null); setPhase("event");
+        setReg(null); setRegs(null); pasos.volver("event");
       } else {
         try {
           const prev = JSON.parse(localStorage.getItem(key) || "{}");
@@ -388,17 +394,17 @@ export default function PublicEventPage() {
   if (phase === "register") return (
     <TypeformRegister event={event} tintColor={colorEvento} espera={waitlistOpen(event)}
       initialForm={prellenado?.form} prefilledCount={prellenado?.filled.length || 0}
-      onSubmit={handleSubmit} onBack={() => setPhase("event")} />
+      onSubmit={handleSubmit} onBack={() => pasos.volver("event")} />
   );
 
-  if (phase === "ticket") return (
+  if (phase === "ticket" && (regs?.length || reg)) return (
     // La misma entrada a pantalla completa que en "Mis tickets".
     <TicketWallet
       grupo={{ slug, event: { ...event, themeColor: colorEvento || event.themeColor }, items: regs?.length ? regs : (reg ? [reg] : []) }}
       token={token}
       nota={reg?.waitlist ? "En lista de espera" : ticketNuevo ? "Inscripción confirmada" : undefined}
-      onClose={() => setPhase("event")}
-      onVerEvento={() => setPhase("event")}
+      onClose={() => pasos.volver("event")}
+      onVerEvento={() => pasos.volver("event")}
       onCancelConfirmed={handleCancel} />
   );
 
@@ -543,7 +549,7 @@ export default function PublicEventPage() {
           {/* Registro — solo la barra de acción (sin texto ni recuadro) */}
           <div style={{ marginBottom: 28 }}>
             {reg ? (
-              <button onClick={() => setPhase("ticket")} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "#ffffff", color: "#000000", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+              <button onClick={() => pasos.ir("ticket")} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "#ffffff", color: "#000000", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                 <IcoQr />
                 {reg.waitlist ? "Estás en la lista de espera" : (regs?.length || 1) > 1 ? `Ver entradas (${regs.length})` : "Ver entrada"}
               </button>
@@ -567,7 +573,7 @@ export default function PublicEventPage() {
               </>
             ) : espera ? (
               <>
-                <button onClick={() => setPhase("register")} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "var(--tf-accent)", color: "var(--tf-on-accent)", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em" }}>
+                <button onClick={() => pasos.ir("register")} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "var(--tf-accent)", color: "var(--tf-on-accent)", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em" }}>
                   Unirme a la lista de espera
                 </button>
                 <p style={{ margin: "10px 0 0", fontSize: 12.5, color: SUB, textAlign: "center", lineHeight: 1.5 }}>
@@ -582,11 +588,11 @@ export default function PublicEventPage() {
                 cantidad={quickQty} setCantidad={setQuickQty}
                 busy={quickBusy} error={quickErr}
                 onConfirm={inscribirUnClic}
-                onEdit={() => setPhase("register")}
+                onEdit={() => pasos.ir("register")}
               />
             ) : (
               <>
-                <button onClick={() => setPhase("register")} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "var(--tf-accent)", color: "var(--tf-on-accent)", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em" }}>
+                <button onClick={() => pasos.ir("register")} style={{ width: "100%", minHeight: 52, padding: "0 16px", background: "var(--tf-accent)", color: "var(--tf-on-accent)", borderRadius: 14, fontWeight: 600, fontSize: 16, border: "none", cursor: "pointer", letterSpacing: "-0.01em" }}>
                   {event.requireApproval ? "Solicitar mi lugar" : "Registrarse"}
                 </button>
                 {prellenado && prellenado.filled.length > 0 && (

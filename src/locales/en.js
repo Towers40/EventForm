@@ -13,6 +13,7 @@ export default {
   "Descubrir": "Discover",
   "Dashboard": "Dashboard",
   "Mi cuenta": "My account",
+  "Volver al evento": "Back to the event",
   "Volver": "Back",
   "← Volver": "← Back",
   "← VOLVER": "← BACK",

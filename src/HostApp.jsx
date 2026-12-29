@@ -174,6 +174,12 @@ function formatEventSchedule(ev) {
   return ev?.date || "Sin fecha";
 }
 
+// Campos con los que nace el formulario de inscripción de un evento.
+const camposBase = () => [
+  { id: "F" + uid(), type: "text", label: "Nombre completo del asistente", description: "", placeholder: "", required: true, options: [] },
+  { id: "F" + uid(), type: "email", label: "Correo electrónico", description: "Usa un correo al que tengas acceso; lo verás en tu boleto", placeholder: "", required: true, options: [] },
+];
+
 // ─── COMPONENTE PRINCIPAL ──────────────────────────────────────────────────────
 export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   const { user, token, isSuperAdmin, apiEnabled: apiOn } = useAuth();
@@ -187,9 +193,9 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
   const _realPending = _pendingParsed?._openCreate ? null : _pendingParsed;
 
   const [draft, setDraft] = useState(() => {
-    if (_realInitial) return _realInitial;
-    if (_realPending) return _realPending;
-    return null;
+    const d = _realInitial || _realPending;
+    // Creado antes de tener cuenta: llega sin los campos base del formulario.
+    return d && !d.fields?.length ? { ...d, fields: camposBase() } : d;
   });
 
   const _hasDraft = Boolean(_realInitial || _realPending);
@@ -256,6 +262,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
 
   useEffect(() => {
     localStorage.removeItem("ef_pending_draft");
+    sessionStorage.removeItem("ef_alta");
     onDraftConsumed?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -371,7 +378,13 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
 
   useEffect(() => {
     // Deja sembrada la entrada inicial para que el primer "atrás" tenga a dónde ir.
-    try { window.history.replaceState({ efView: viewRef.current, efEvId: evIdRef.current ?? null }, ""); } catch { /* noop */ }
+    // Quien crea su cuenta al publicar aterriza en Publicación: debajo se pone el
+    // formulario del evento, para que "atrás" vuelva a él y no a crear la cuenta.
+    try {
+      const nuevo = viewRef.current === "builder" && window.history.state?.efView !== "builder";
+      window.history.replaceState({ efView: nuevo ? "create_wizard" : viewRef.current, efEvId: evIdRef.current ?? null }, "");
+      if (nuevo) window.history.pushState({ efView: "builder", efEvId: evIdRef.current ?? null }, "");
+    } catch { /* noop */ }
     const onPopState = (e) => applyHistoryState(e.state);
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -529,11 +542,7 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
       return;
     }
     // New event: generate base registration fields
-    const baseFields = [
-      { id: "F" + uid(), type: "text", label: "Nombre completo del asistente", description: "", placeholder: "", required: true, options: [] },
-      { id: "F" + uid(), type: "email", label: "Correo electrónico", description: "Usa un correo al que tengas acceso; lo verás en tu boleto", placeholder: "", required: true, options: [] }
-    ];
-    setDraft({ ...finalDraft, fields: baseFields });
+    setDraft({ ...finalDraft, fields: camposBase() });
     setView("builder");
     pushHistory("builder", evId);
   };

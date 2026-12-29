@@ -4,10 +4,12 @@ import { miniaturaPortada } from "./images.js";
 // Fondo borroso sacado de la portada ("Fondo borroso" en Color del evento).
 // Se calcula UNA vez en un lienzo diminuto y el navegador solo lo estira: un
 // `filter: blur()` a pantalla completa obligaría a rehacerlo en cada fotograma.
-const LADO = 72;
-const RADIO = 7;      // en píxeles del lienzo (~10 % del ancho de la pantalla)
-const LUZ_MAX = 66;   // tope de luminosidad (0-255): el texto blanco siempre se lee
-const VIVEZA = 1.35;  // el desenfoque apaga los colores; esto los devuelve
+// Se tiene que RECONOCER la foto (siluetas, luces), solo que desenfocada: con
+// un desenfoque mayor quedaban manchas de color, igual que un color plano.
+const LADO = 256;     // lado mayor del lienzo
+const RADIO = 2;      // en píxeles del lienzo (~1 % del ancho)
+const LUZ_MAX = 90;   // tope de luminosidad (0-255): el texto blanco siempre se lee
+const VIVEZA = 1.15;  // el desenfoque apaga los colores; esto los devuelve
 
 const cache = new Map(); // url → promesa con el data URL (o null)
 
@@ -38,31 +40,38 @@ function pasada(de, a, w, h, dx) {
 }
 
 async function calcular(url) {
-  const chica = miniaturaPortada(url, 160);
+  const chica = miniaturaPortada(url, 400);
   const img = await cargar(chica).catch((e) => { if (chica === url) throw e; return cargar(url); });
+  // La foto entera, con su proporción: el encuadre lo pone la capa al estirarla.
+  const k = LADO / Math.max(img.naturalWidth, img.naturalHeight);
+  const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
   const c = document.createElement("canvas");
-  c.width = c.height = LADO;
+  c.width = w; c.height = h;
   const x = c.getContext("2d", { willReadFrequently: true });
   // Una portada con transparencia se funde sobre negro.
-  x.fillStyle = "#000"; x.fillRect(0, 0, LADO, LADO);
-  const s = Math.min(img.naturalWidth, img.naturalHeight);
-  x.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, LADO, LADO);
-  const datos = x.getImageData(0, 0, LADO, LADO);
+  x.fillStyle = "#000"; x.fillRect(0, 0, w, h);
+  x.drawImage(img, 0, 0, w, h);
+  const datos = x.getImageData(0, 0, w, h);
   let a = Float32Array.from(datos.data), b = new Float32Array(a.length);
   // Tres medias móviles seguidas equivalen, a la vista, a un gaussiano.
-  for (let i = 0; i < 3; i++) { pasada(a, b, LADO, LADO, true); pasada(b, a, LADO, LADO, false); }
+  for (let i = 0; i < 3; i++) { pasada(a, b, w, h, true); pasada(b, a, w, h, false); }
 
   const luz = (r, g, l) => 0.2126 * r + 0.7152 * g + 0.0722 * l;
+  // Se oscurece todo por igual (una curva aplastaba las luces y la foto dejaba
+  // de reconocerse), tomando como blanco el 3 % más claro: un destello suelto
+  // no deja el resto a oscuras.
+  const luces = new Float32Array(a.length / 4);
+  for (let i = 0; i < a.length; i += 4) luces[i / 4] = luz(a[i], a[i + 1], a[i + 2]);
+  const claro = [...luces].sort((p, q) => p - q)[Math.floor(luces.length * 0.97)];
+  const base = Math.min(0.8, LUZ_MAX / Math.max(1, claro));
   for (let i = 0; i < a.length; i += 4) {
-    const y = luz(a[i], a[i + 1], a[i + 2]);
-    // Curva suave hacia el tope: lo muy claro baja mucho y lo demás casi nada
-    // (bajar todo por igual dejaba la foto a oscuras por una sola zona blanca).
-    const k = y > 0 ? (LUZ_MAX * (1 - Math.exp(-y / LUZ_MAX))) / y : 1;
-    for (let j = 0; j < 3; j++) datos.data[i + j] = (y + (a[i + j] - y) * VIVEZA) * k;
+    const y = luces[i / 4];
+    const f = Math.min(base, LUZ_MAX / Math.max(1, y));
+    for (let j = 0; j < 3; j++) datos.data[i + j] = (y + (a[i + j] - y) * VIVEZA) * f;
     datos.data[i + 3] = 255;
   }
   x.putImageData(datos, 0, 0);
-  return c.toDataURL("image/png");
+  return c.toDataURL("image/jpeg", 0.9);
 }
 
 export function fondoBorroso(url) {

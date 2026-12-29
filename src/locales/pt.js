@@ -11,6 +11,7 @@ export default {
   "Descubrir": "Descobrir",
   "Dashboard": "Painel",
   "Mi cuenta": "Minha conta",
+  "Volver al evento": "Voltar ao evento",
   "Volver": "Voltar",
   "← Volver": "← Voltar",
   "← VOLVER": "← VOLTAR",
