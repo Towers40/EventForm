@@ -21,6 +21,7 @@
     "express": "^5.2.1",
     "html5-qrcode": "^2.3.8",
     "jsonwebtoken": "^9.0.3",
+    "maplibre-gl": "4.7.1",
     "nanoid": "^5.1.11",
     "nodemailer": "^8.0.8",
     "qrcode": "^1.5.4",

@@ -6,6 +6,7 @@ import FieldInput, { FieldError } from "./components/FieldInput.jsx";
 import EventHeader from "./components/EventHeader.jsx";
 import LocationSearch from "./components/LocationSearch.jsx";
 import HeaderImageUpload from "./components/HeaderImageUpload.jsx";
+import { faltaUbicacion } from "../shared/ubicacion.js";
 import LocationMap from "./components/LocationMap.jsx";
 import EventCrm from "./components/EventCrm.jsx";
 import ShareEventModal from "./components/ShareEventModal.jsx";
@@ -575,6 +576,14 @@ export default function HostApp({ initialDraft = null, onDraftConsumed }) {
     if (sinTitulo) {
       setEditFid(sinTitulo.id);
       alert("Escribe la pregunta del campo sin título o elimínalo.");
+      return;
+    }
+    // Sin lugar ni enlace (borradores antiguos): se pone en el paso anterior.
+    const sinLugar = faltaUbicacion(draft);
+    if (sinLugar) {
+      alert(sinLugar);
+      setView("create_wizard");
+      pushHistory("create_wizard", evId);
       return;
     }
     // De pago sin valor (borradores antiguos): el precio se pone en el paso anterior.

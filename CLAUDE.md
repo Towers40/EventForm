@@ -182,8 +182,14 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   de calles con Photon falla por cientos de metros y Overpass bloquea (dic
   2026). Lugares destacados en `CITY_LANDMARKS` (`colombia.js`), con su punto ya
   comprobado: tocar uno lo pone directamente, sin buscar ni confirmar.
-  El mapa incrustado (`LocationMap.jsx`) se ve oscuro con un filtro CSS sobre
-  el de OpenStreetMap; no cambiar de proveedor solo por el color.
+  **Mapa** (`LocationMap.jsx`, el único de la app): `MapaVectorial.jsx` con
+  MapLibre 4 (fijada: la 6 pesa el doble; ~210 KB que se bajan solo al acercarse
+  el mapa) y teselas de OpenFreeMap, sin clave. Colores del modo oscuro de Mapas
+  de Apple en `src/lib/estiloMapa.js`. Mostrar siempre la atribución. Si falla,
+  queda el incrustado de OpenStreetMap con filtro oscuro.
+  **Ubicación obligatoria** para publicar (`shared/ubicacion.js`): lugar o
+  dirección, o evento virtual con enlace; lo exigen formulario, Publicación y
+  `POST /api/events` (no el PUT: hay eventos antiguos sin lugar).
 * **Entrada (ticket):** UNA sola vista, `TicketWallet.jsx` (boleta clara con
   portada + QR, acciones Ver evento / Cancelar o Revender / "+" con calendario,
   cómo llegar, compartir, PDF y contacto). La usan Mis tickets, la página del

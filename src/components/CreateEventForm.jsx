@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { coverImgStyle } from "../lib/images.js";
+import { faltaUbicacion } from "../../shared/ubicacion.js";
 import { useFondoBorroso } from "../lib/fondoBorroso.js";
 import LocationSearch from "./LocationSearch.jsx";
 import GlassPopover from "./GlassPopover.jsx";
@@ -407,6 +408,8 @@ export default function CreateEventForm({ draft, setDraft, onDone, onCancel, use
     if (!draft.title?.trim()) { setErr("Ingresa el nombre del evento."); return; }
     if (!draft.startDate)     { setErr("Selecciona la fecha de inicio."); return; }
     if (!draft.startTime)     { setErr("Selecciona la hora de inicio."); return; }
+    const sinLugar = faltaUbicacion(draft);
+    if (sinLugar) { setErr(sinLugar); return; }
     // De pago pero sin valor: se publicaría como gratis sin avisar.
     if (dePago && !priceVal) { setErr("Escribe el precio de la entrada o desactívalo si es gratis."); return; }
     // La fecha/hora de fin no puede ser anterior ni igual a la de inicio.

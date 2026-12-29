@@ -372,6 +372,11 @@ body::after {
 @media (prefers-reduced-motion: reduce) { .glass-pop { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { .glass-pop { background: rgb(38, 40, 46); } }
 
+/* Lo único que hace falta del CSS de MapLibre (mapa sin controles ni globos). */
+.maplibregl-map { overflow: hidden; }
+.maplibregl-canvas { position: absolute; left: 0; top: 0; }
+.maplibregl-canary { background-color: salmon; }
+
 /* Portada desenfocada como fondo del evento (EventTintLayer): opaca, tapa las
    olas. La imagen ya viene borrosa (fondoBorroso.js); aquí solo se estira. */
 .ev-borroso {

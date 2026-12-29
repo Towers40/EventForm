@@ -11,6 +11,7 @@ import { prefillFromProfile } from "../../shared/profileFields.js";
 import { eventSocials } from "../lib/socials.jsx";
 import { usePasos } from "../lib/usePasos.js";
 import { IconButton, IcoBack, IcoShare, IcoMail, IcoQr, EventCover, CopiedToast, AttendeeStack, EventTintLayer } from "../components/ui.jsx";
+import { ScanInLogo } from "../lib/brand.jsx";
 import LocationMap, { DirectionsChip } from "../components/LocationMap.jsx";
 import { eventTint, dominantColorFromUrl } from "../lib/dominantColor.js";
 import { loadEventFont, eventFontProps, getEventFont } from "../lib/fonts.js";
@@ -123,7 +124,12 @@ function QuickRegister({ event, campos, valores, cantidad, setCantidad, busy, er
       )}
 
       <button type="button" onClick={onConfirm} disabled={busy} className="soft-btn soft-btn-primary" style={{ width: "100%" }}>
-        {busy ? "Confirmando…" : event.requireApproval ? "Solicitar mi lugar" : "Confirmar mi entrada"}
+        {busy ? "Confirmando…" : event.requireApproval ? "Solicitar mi lugar" : (
+          <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 10, verticalAlign: "middle" }}>
+            <span aria-hidden="true"><ScanInLogo height={30} /></span>
+            <span>Reservar</span>
+          </span>
+        )}
       </button>
       {error && <p style={{ color: "#f87171", fontSize: 13, margin: "10px 0 0", textAlign: "center" }}>{error}</p>}
       <button type="button" onClick={onEdit} disabled={busy}

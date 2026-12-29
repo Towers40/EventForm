@@ -191,6 +191,8 @@ export default {
   // ── Crear / editar evento ──
   "Editar evento": "Edit event",
   "Nombre del evento": "Event name",
+  "Agrega la ubicación del evento o activa Evento virtual.": "Add the event location or turn on Virtual event.",
+  "Escribe el enlace del evento virtual o elige una ubicación.": "Enter the virtual event link or choose a location.",
   "Ingresa el nombre del evento.": "Enter the event name.",
   "Portada del evento": "Event cover",
   "Súbela y la IA te sugiere nombre, descripción, hora y precio": "Upload it and AI suggests a name, description, time and price",
@@ -657,7 +659,7 @@ export default {
   "Inscripción con un clic": "One-click registration",
   "Usaremos los datos de tu cuenta:": "We'll use your account details:",
   "Editar mis datos": "Edit my details",
-  "Confirmar mi entrada": "Confirm my ticket",
+  "Reservar": "Reserve",
   "Confirmando…": "Confirming…",
   "Al confirmar aceptas la": "By confirming you accept the",
   "política de privacidad": "privacy policy",

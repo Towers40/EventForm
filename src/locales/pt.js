@@ -190,6 +190,8 @@ export default {
   // ── Crear / editar evento ──
   "Editar evento": "Editar evento",
   "Nombre del evento": "Nome do evento",
+  "Agrega la ubicación del evento o activa Evento virtual.": "Adicione o local do evento ou ative Evento online.",
+  "Escribe el enlace del evento virtual o elige una ubicación.": "Digite o link do evento online ou escolha um local.",
   "Ingresa el nombre del evento.": "Digite o nome do evento.",
   "Portada del evento": "Capa do evento",
   "Súbela y la IA te sugiere nombre, descripción, hora y precio": "Envie e a IA sugere nome, descrição, horário e preço",
@@ -661,7 +663,7 @@ export default {
   "Inscripción con un clic": "Inscrição com um clique",
   "Usaremos los datos de tu cuenta:": "Usaremos os dados da sua conta:",
   "Editar mis datos": "Editar meus dados",
-  "Confirmar mi entrada": "Confirmar meu ingresso",
+  "Reservar": "Reservar",
   "Confirmando…": "Confirmando…",
   "Al confirmar aceptas la": "Ao confirmar você aceita a",
   "política de privacidad": "política de privacidade",

@@ -47,6 +47,7 @@ import {
   verifyPassword,
 } from "./auth.js";
 import { emailEnabled, sendVerificationCode, sendPasswordResetCode, sendRegistrationConfirmation, sendApprovalPending, sendWaitlistJoined } from "./mailer.js";
+import { faltaUbicacion } from "../shared/ubicacion.js";
 import { capacityMaxOf, startIsPast } from "./capacity.js";
 import { getPaymentProvider, paymentsEnabled, PAYMENT_STATUS, REG_PAYMENT, PaymentError, computeOrder } from "./payments/index.js";
 import {
@@ -1214,6 +1215,9 @@ app.post("/api/events", requireDb, authMiddleware, requireRole("host", "super_ad
     if (startIsPast(payload)) {
       return res.status(400).json({ error: "start_in_past", message: "La fecha y hora de inicio ya pasaron. Elige un momento futuro." });
     }
+
+    const sinLugar = faltaUbicacion(payload);
+    if (sinLugar) return res.status(400).json({ error: "location_required", message: sinLugar });
 
     const id = payload.id || "E" + uid();
     // El cliente manda un slug derivado del título, así que dos eventos con el
