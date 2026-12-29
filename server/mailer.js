@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import nodemailer from "nodemailer";
 import QRCode from "qrcode";
+import { enlaceGoogleCalendar, enlacesNavegacion, lugarDe } from "../shared/calendario.js";
 
 const {
   SMTP_HOST,
@@ -74,17 +75,87 @@ const LOGO = (() => {
   console.warn("Correos: no se encontró server/assets/scanin-logo.png");
   return null;
 })();
-const PUBLIC_WEB = /^https:\/\//.test(APP_URL) ? APP_URL.replace(/\/+$/, "") : "https://event-form-navy.vercel.app";
+export const PUBLIC_WEB = /^https:\/\//.test(APP_URL) ? APP_URL.replace(/\/+$/, "") : "https://event-form-navy.vercel.app";
 const LOGO_SRC = LOGO ? `cid:${LOGO_CID}` : `${PUBLIC_WEB}/brand/scanin-logo.png`;
 
+// Misma letra que la app (Onest, servida desde nuestro dominio). La muestran
+// Mail de iPhone/Mac, Thunderbird y otros; Gmail y Outlook no admiten letras
+// propias en NINGÚN correo y usan la siguiente de la lista. Va en su propio
+// <style> para que, si el cliente lo descarta, no se lleve nada más.
+const LETRA = "'Onest',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const FUENTE = ["latin-ext", "latin"].map((f) => `@font-face{font-family:'Onest';font-style:normal;font-weight:300 800;src:url('${PUBLIC_WEB}/fonts/onest/onest-${f}.woff2') format('woff2');${f === "latin" ? "" : "unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C4;"}}`).join("");
+
+// Colores del logo: verde oscuro de la tinta y verde menta del talón.
+const TINTA = "#052e1c";
+const MENTA = "#bbf7d0";
+
 function emailLayout(content) {
-  return `<!DOCTYPE html><html lang="es"><body style="margin:0;padding:0;background:#f5f7fa;font-family:system-ui,sans-serif">
-  <div style="max-width:480px;margin:40px auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0">
-    <div style="background:#1a2620;padding:24px 40px;text-align:center">
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>${FUENTE}</style>
+  <!--[if mso]><style>*{font-family:'Segoe UI',Arial,sans-serif !important}</style><![endif]-->
+  </head><body style="margin:0;padding:0;background:#f5f7f6;font-family:${LETRA}">
+  <div style="max-width:480px;margin:40px auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #dfe8e3;font-family:${LETRA}">
+    <div style="background:${TINTA};padding:24px;text-align:center">
       <img src="${LOGO_SRC}" alt="Scan In" width="150" height="94" style="width:150px;height:94px;display:inline-block;border:0"/>
     </div>
-    <div style="padding:40px">${content}</div>
+    <div style="padding:36px 28px;font-family:${LETRA}">${content}</div>
   </div></body></html>`;
+}
+
+// Lo que escriben usuarios y organizadores: sin escapar podría meter HTML.
+const escHtml = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const dia = (iso) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+  return m ? `${DIAS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()]}, ${+m[3]} de ${MESES[+m[2] - 1]} de ${m[1]}` : "";
+};
+const hora = (h) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(h || "");
+  return m ? `${+m[1] % 12 || 12}:${m[2]} ${+m[1] >= 12 ? "PM" : "AM"}` : "";
+};
+
+/** Fecha y lugar del evento en palabras (para el recuadro y el texto plano). */
+function cuandoDonde(ev) {
+  const inicio = ev.startDate || ev.date;
+  const otroDia = ev.endDate && ev.endDate !== inicio;
+  const fin = otroDia ? [dia(ev.endDate).toLowerCase(), hora(ev.endTime)].filter(Boolean).join(", ") : hora(ev.endTime);
+  const horas = [hora(ev.startTime), fin].filter(Boolean).join(otroDia ? " hasta el " : " – ");
+  const sitio = ev.location || ev.address || "";
+  return {
+    fecha: dia(inicio) || "Fecha por confirmar",
+    horas: dia(inicio) ? horas : "",
+    lugar: sitio || (ev.isVirtual ? "Evento virtual" : ev.city || "Lugar por confirmar"),
+    // Lo que le falta al nombre: dirección y ciudad, sin repetirlo.
+    detalle: sitio ? lugarDe(ev).replace(sitio, "").replace(/^[,\s]+/, "") : "",
+  };
+}
+
+const boton = (href, texto) => `<a href="${escHtml(href)}" target="_blank" style="display:inline-block;background:${TINTA};color:#ffffff;text-decoration:none;font-family:${LETRA};font-size:14px;font-weight:600;line-height:20px;padding:11px 18px;border-radius:12px">${texto}</a>`;
+const enlace = (href, texto) => `<a href="${escHtml(href)}" target="_blank" style="color:${TINTA};font-weight:600;text-decoration:underline">${texto}</a>`;
+
+/**
+ * Recuadro de fecha y lugar en el verde menta del logo. `acciones`: agregar al
+ * calendario y cómo llegar (no en una solicitud sin aprobar).
+ */
+function recuadroEvento(ev, { acciones = true } = {}) {
+  const c = cuandoDonde(ev);
+  const google = acciones && ev.slug ? enlaceGoogleCalendar(ev, `${PUBLIC_WEB}/e/${ev.slug}`) : null;
+  const ir = acciones ? enlacesNavegacion(ev) : null;
+  const p = (texto, estilo) => (texto ? `<p style="margin:0;color:${TINTA};font-family:${LETRA};${estilo}">${texto}</p>` : "");
+  const parte = (rotulo, titulo, sub, extra) => p(rotulo, "font-size:12px;font-weight:600;line-height:18px")
+    + p(titulo, "font-size:17px;font-weight:600;line-height:24px;letter-spacing:-0.01em") + p(sub, "font-size:14px;line-height:21px") + extra;
+  const otras = (html) => p(html, "font-size:13px;line-height:20px;padding-top:8px");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px">
+        <tr><td bgcolor="${MENTA}" style="background:${MENTA};border-radius:16px;padding:20px">
+          ${parte("Fecha", c.fecha, c.horas, google
+            ? `<div style="padding-top:12px">${boton(`${PUBLIC_WEB}/api/public/events/${encodeURIComponent(ev.slug)}/calendar`, "Agregar al calendario")}</div>${otras(`o en ${enlace(google, "Google Calendar")}`)}` : "")}
+          <div style="border-top:1px solid #8fdcae;margin:18px 0;height:0;line-height:0;font-size:0">&nbsp;</div>
+          ${parte("Lugar", ir ? enlace(ir.google, escHtml(c.lugar)) : escHtml(c.lugar), escHtml(c.detalle), ir
+            ? `<div style="padding-top:12px">${boton(ir.google, "Cómo llegar")}</div>${otras(`o en ${enlace(ir.waze, "Waze")} o ${enlace(ir.apple, "Apple Maps")}`)}` : "")}
+        </td></tr>
+      </table>`;
 }
 
 export async function sendVerificationCode(email, name, code) {
@@ -95,13 +166,13 @@ export async function sendVerificationCode(email, name, code) {
     subject: "Tu código de verificación — Scan In",
     text: `Hola ${firstName},\n\nTu código de verificación de Scan In es: ${code}\nVálido por 15 minutos.\n\nSi no creaste esta cuenta, ignora este mensaje.`,
     html: emailLayout(`
-      <h2 style="color:#0d1b2a;font-size:20px;font-weight:700;margin:0 0 12px">Hola ${firstName}</h2>
+      <h2 style="color:#0b1f16;font-size:20px;font-weight:700;margin:0 0 12px">Hola ${escHtml(firstName)}</h2>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0 0 28px">
         Ingresa este código para confirmar tu cuenta en <strong>Scan In</strong>:
       </p>
       <div style="text-align:center;margin:32px 0">
-        <div style="display:inline-block;background:#f0f6fc;border:2px solid #0d3b66;border-radius:12px;padding:20px 40px">
-          <span style="font-size:36px;font-weight:800;letter-spacing:8px;color:#0d3b66">${code}</span>
+        <div style="display:inline-block;background:#f0fdf4;border:2px solid #052e1c;border-radius:12px;padding:20px 40px">
+          <span style="font-size:36px;font-weight:700;letter-spacing:8px;color:#052e1c">${code}</span>
         </div>
         <p style="color:#718096;font-size:13px;margin:16px 0 0">Válido por 15 minutos</p>
       </div>
@@ -109,9 +180,6 @@ export async function sendVerificationCode(email, name, code) {
     `),
   });
 }
-
-// El nombre lo escribe quien se inscribe: sin escapar podría meter HTML.
-const escHtml = (s) => String(s || "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // Acepta una entrada o varias: quien reserva 3 recibe UN correo con los 3 QR,
 // no tres correos sueltos.
@@ -121,10 +189,10 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
   if (!ids.length) return;
   const varias = ids.length > 1;
   const firstName = (name || "asistente").split(" ")[0];
-  const dateStr = event.startDate && event.startTime
-    ? `${event.startDate} · ${event.startTime}`
-    : event.startDate || "Fecha por confirmar";
-  const loc = [event.city, event.location || event.address].filter(Boolean).join(" — ") || "Lugar por confirmar";
+  const c = cuandoDonde(event);
+  const dateStr = [c.fecha, c.horas].filter(Boolean).join(" · ");
+  const loc = [c.lugar, c.detalle].filter(Boolean).join(", ");
+  const ir = enlacesNavegacion(event);
 
   // Cada QR se genera AQUÍ (PNG, misma librería que la app) y va incrustado
   // como adjunto inline (cid): el código de la entrada no sale a ningún
@@ -140,10 +208,10 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
   const bloques = ids.map((id, i) => `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 ${i === ids.length - 1 ? 28 : 20}px">
         <tr><td align="center" style="text-align:center">
-          ${varias ? `<p style="font-size:12px;font-weight:800;color:#0d3b66;letter-spacing:1px;margin:0 0 10px;text-transform:uppercase">Entrada ${i + 1} de ${ids.length}</p>` : ""}
-          <img src="${srcs[i]}" alt="QR de acceso" width="180" height="180" style="width:180px;height:180px;border-radius:12px;border:2px solid #0d3b66;background:#fff;display:inline-block"/>
-          <p style="font-family:monospace;font-weight:800;font-size:13px;color:#0d3b66;margin:12px 0 4px;letter-spacing:1px">${id}</p>
-          ${name ? `<p style="color:#0d1b2a;font-size:15px;font-weight:700;margin:0 0 4px">A nombre de ${escHtml(name)}</p>` : ""}
+          ${varias ? `<p style="font-size:12px;font-weight:700;color:#052e1c;letter-spacing:1px;margin:0 0 10px;text-transform:uppercase">Entrada ${i + 1} de ${ids.length}</p>` : ""}
+          <img src="${srcs[i]}" alt="QR de acceso" width="180" height="180" style="width:180px;height:180px;border-radius:12px;border:2px solid #052e1c;background:#fff;display:inline-block"/>
+          <p style="font-family:monospace;font-weight:700;font-size:13px;color:#052e1c;margin:12px 0 4px;letter-spacing:1px">${id}</p>
+          ${name ? `<p style="color:#0b1f16;font-size:15px;font-weight:700;margin:0 0 4px">A nombre de ${escHtml(name)}</p>` : ""}
           <p style="color:#718096;font-size:12px;margin:0">Presenta este QR en la entrada. Solo permite un ingreso.</p>
         </td></tr>
       </table>`).join("");
@@ -155,21 +223,18 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
       : `Tu entrada para ${event.title} — Scan In`,
     attachments,
     text: `¡Hola ${firstName}, ${varias ? `tus ${ids.length} lugares están confirmados` : "tu lugar está confirmado"}!\n\n`
-      + `Evento: ${event.title}\nFecha: ${dateStr}\nLugar: ${loc}\n${name ? `A nombre de: ${name}\n` : ""}\n`
+      + `Evento: ${event.title}\nFecha: ${dateStr}\nLugar: ${loc}\n${ir ? `Cómo llegar: ${ir.google}\n` : ""}${event.slug && c.horas ? `Agregar al calendario: ${PUBLIC_WEB}/api/public/events/${encodeURIComponent(event.slug)}/calendar\n` : ""}${name ? `A nombre de: ${name}\n` : ""}\n`
       + `${varias ? "IDs de tus entradas" : "ID de tu entrada"}: ${ids.join(", ")}\n`
       + `Presenta ${varias ? "un código QR por persona" : "el código QR de este correo"} en la entrada. Cada uno permite un solo ingreso.`,
     html: emailLayout(`
-      <h2 style="color:#0d1b2a;font-size:20px;font-weight:700;margin:0 0 12px">
+      <h2 style="color:#0b1f16;font-size:20px;font-weight:700;margin:0 0 12px">
         ¡Hola ${escHtml(firstName)}, ${varias ? `tus ${ids.length} lugares están confirmados` : "tu lugar está confirmado"}!
       </h2>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0 0 24px">
-        Tu registro para <strong>${event.title}</strong> ha sido confirmado. Guarda este correo.
+        Tu registro para <strong>${escHtml(event.title)}</strong> ha sido confirmado. Guarda este correo.
         ${varias ? "Cada acompañante entra con su propio código." : ""}
       </p>
-      <div style="background:#f0f6fc;border-radius:12px;padding:16px 20px;margin-bottom:28px">
-        <p style="margin:0 0 6px;font-size:14px;color:#0d3b66;font-weight:700">Fecha: ${dateStr}</p>
-        <p style="margin:0;font-size:14px;color:#0d3b66;font-weight:700">Lugar: ${loc}</p>
-      </div>
+      ${recuadroEvento(event)}
       ${bloques}
     `),
   });
@@ -181,24 +246,21 @@ export async function sendRegistrationConfirmation(email, name, ticketIds, event
 export async function sendApprovalPending(email, name, event) {
   if (!emailEnabled) return;
   const firstName = (name || "asistente").split(" ")[0];
-  const dateStr = event.startDate && event.startTime
-    ? `${event.startDate} · ${event.startTime}`
-    : event.startDate || "Fecha por confirmar";
+  const c = cuandoDonde(event);
+  const dateStr = [c.fecha, c.horas].filter(Boolean).join(" · ");
 
   await deliver({
     to: email,
     subject: `Solicitud recibida para ${event.title} — Scan In`,
     text: `¡Hola ${firstName}! Recibimos tu solicitud para ${event.title} (${dateStr}).\n\nEste evento requiere la aprobación del organizador. Te avisamos en cuanto la revisen: tu entrada con código QR se activará automáticamente y podrás verla en la app, en "Mis tickets".`,
     html: emailLayout(`
-      <h2 style="color:#0d1b2a;font-size:20px;font-weight:700;margin:0 0 12px">¡Hola ${firstName}! Recibimos tu solicitud</h2>
+      <h2 style="color:#0b1f16;font-size:20px;font-weight:700;margin:0 0 12px">¡Hola ${escHtml(firstName)}! Recibimos tu solicitud</h2>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0 0 24px">
-        Tu solicitud para <strong>${event.title}</strong> quedó registrada, pero este evento
+        Tu solicitud para <strong>${escHtml(event.title)}</strong> quedó registrada, pero este evento
         <strong>requiere la aprobación del organizador</strong>.
       </p>
-      <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:16px 20px;margin-bottom:24px">
-        <p style="margin:0 0 6px;font-size:14px;color:#9a3412;font-weight:700">Fecha: ${dateStr}</p>
-        <p style="margin:0;font-size:14px;color:#9a3412">Tu código QR todavía no está activo.</p>
-      </div>
+      ${recuadroEvento(event, { acciones: false })}
+      <p style="color:#0b1f16;font-size:15px;line-height:1.6;margin:0 0 12px"><strong>Tu código QR todavía no está activo.</strong></p>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0">
         En cuanto el organizador te apruebe, tu entrada se activa sola y te llega por correo.
         También puedes seguir el estado en la app, en <strong>Mis tickets</strong>.
@@ -217,9 +279,9 @@ export async function sendWaitlistJoined(email, name, event) {
     subject: `Estás en la lista de espera de ${event.title} — Scan In`,
     text: `¡Hola ${firstName}! ${event.title} está lleno y quedaste en la lista de espera.\n\nTodavía no tienes una entrada. Si se libera un cupo te llega por correo, por orden de llegada. Si ya no puedes ir, sal de la lista desde la página del evento.`,
     html: emailLayout(`
-      <h2 style="color:#0d1b2a;font-size:20px;font-weight:700;margin:0 0 12px">¡Hola ${firstName}! Estás en la lista de espera</h2>
+      <h2 style="color:#0b1f16;font-size:20px;font-weight:700;margin:0 0 12px">¡Hola ${escHtml(firstName)}! Estás en la lista de espera</h2>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0 0 24px">
-        <strong>${event.title}</strong> está lleno. <strong>Todavía no tienes una entrada</strong>, pero guardamos tu lugar en la fila.
+        <strong>${escHtml(event.title)}</strong> está lleno. <strong>Todavía no tienes una entrada</strong>, pero guardamos tu lugar en la fila.
       </p>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0">
         Si se libera un cupo te avisamos por correo, por orden de llegada. Si ya no puedes ir,
@@ -237,13 +299,13 @@ export async function sendPasswordResetCode(email, name, code) {
     subject: "Código para restablecer tu contraseña — Scan In",
     text: `Hola ${firstName},\n\nUsa este código para restablecer tu contraseña de Scan In: ${code}\nVálido por 15 minutos.\n\nSi no solicitaste esto, ignora este mensaje.`,
     html: emailLayout(`
-      <h2 style="color:#0d1b2a;font-size:20px;font-weight:700;margin:0 0 12px">Hola ${firstName}</h2>
+      <h2 style="color:#0b1f16;font-size:20px;font-weight:700;margin:0 0 12px">Hola ${escHtml(firstName)}</h2>
       <p style="color:#4a5568;font-size:15px;line-height:1.6;margin:0 0 28px">
         Usa este código para restablecer tu contraseña:
       </p>
       <div style="text-align:center;margin:32px 0">
-        <div style="display:inline-block;background:#f0f6fc;border:2px solid #0d3b66;border-radius:12px;padding:20px 40px">
-          <span style="font-size:36px;font-weight:800;letter-spacing:8px;color:#0d3b66">${code}</span>
+        <div style="display:inline-block;background:#f0fdf4;border:2px solid #052e1c;border-radius:12px;padding:20px 40px">
+          <span style="font-size:36px;font-weight:700;letter-spacing:8px;color:#052e1c">${code}</span>
         </div>
         <p style="color:#718096;font-size:13px;margin:16px 0 0">Válido por 15 minutos</p>
       </div>

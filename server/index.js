@@ -46,7 +46,8 @@ import {
   signToken,
   verifyPassword,
 } from "./auth.js";
-import { emailEnabled, sendVerificationCode, sendPasswordResetCode, sendRegistrationConfirmation, sendApprovalPending, sendWaitlistJoined } from "./mailer.js";
+import { emailEnabled, sendVerificationCode, sendPasswordResetCode, sendRegistrationConfirmation, sendApprovalPending, sendWaitlistJoined, PUBLIC_WEB } from "./mailer.js";
+import { archivoIcs, enlaceGoogleCalendar } from "../shared/calendario.js";
 import { faltaUbicacion } from "../shared/ubicacion.js";
 import { capacityMaxOf, startIsPast } from "./capacity.js";
 import { getPaymentProvider, paymentsEnabled, PAYMENT_STATUS, REG_PAYMENT, PaymentError, computeOrder } from "./payments/index.js";
@@ -670,6 +671,22 @@ app.get("/api/auth/verify-email/:token", requireDb, async (req, res) => {
 });
 
 // ─── Público ───────────────────────────────────────────────────────────────
+// "Agregar al calendario" de los correos. Android, Windows y Linux van a Google
+// Calendar; iPhone y Mac reciben el .ics, que abre su calendario. Solo lleva lo
+// que ya enseña la página pública del evento.
+app.get("/api/public/events/:slug/calendar", requireDb, async (req, res) => {
+  try {
+    const { rows } = await db.execute({ sql: "SELECT * FROM events WHERE slug = ?", args: [req.params.slug] });
+    const ev = rows[0] ? parseEvent(rows[0]) : null;
+    const url = `${PUBLIC_WEB}/e/${encodeURIComponent(req.params.slug)}`;
+    const google = ev && enlaceGoogleCalendar(ev, url);
+    if (!google) return res.redirect(302, url); // sin evento o sin fecha
+    if (/android|windows|linux/i.test(req.get("user-agent") || "")) return res.redirect(302, google);
+    res.set({ "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'inline; filename="evento.ics"', "Cache-Control": "no-store" });
+    res.send(archivoIcs(ev, { uid: ev.id, detalle: url, url }));
+  } catch (e) { serverError(res, e); }
+});
+
 app.get("/api/public/events/:slug", requireDb, async (req, res) => {
   try {
     const { rows } = await db.execute({ sql: "SELECT * FROM events WHERE slug = ?", args: [req.params.slug] });

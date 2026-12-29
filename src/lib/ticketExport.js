@@ -3,6 +3,7 @@
 // canvas e incrustada como JPEG (lo que el formato PDF admite tal cual).
 import { drawQr } from "./qr.js";
 import { mes, dia, t } from "./i18n.js";
+import { archivoIcs, enlaceGoogleCalendar, lugarDe } from "../../shared/calendario.js";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -19,48 +20,21 @@ export function hora12(t) {
   const h = +m[1];
   return `${h % 12 || 12}:${m[2]} ${h >= 12 ? "PM" : "AM"}`;
 }
-export const lugarDe = (ev) => [ev?.location, ev?.address && ev.address !== ev.location ? ev.address : null, ev?.city]
-  .filter(Boolean).filter((v, i, a) => a.findIndex((x) => String(v).includes(x) || String(x).includes(v)) === i).join(", ");
+export { lugarDe };
 
 // ── Calendario ──────────────────────────────────────────────────────────────
-// Las horas del evento son de Colombia (UTC−5, sin horario de verano): se
-// pasan a UTC para que el calendario las coloque bien en cualquier zona.
-function utc(fecha, hora, masHoras = 0) {
-  const f = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha || "");
-  if (!f) return null;
-  const h = /^(\d{1,2}):(\d{2})/.exec(hora || "");
-  const d = new Date(Date.UTC(+f[1], +f[2] - 1, +f[3], (h ? +h[1] : 9) + 5 + masHoras, h ? +h[2] : 0));
-  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-}
-function rango(ev) {
-  const inicio = utc(ev.startDate || ev.date, ev.startTime);
-  if (!inicio) return null;
-  const fin = (ev.endTime || ev.endDate) && utc(ev.endDate || ev.startDate || ev.date, ev.endTime || ev.startTime, ev.endTime ? 0 : 2);
-  return { inicio, fin: fin && fin > inicio ? fin : utc(ev.startDate || ev.date, ev.startTime, 2) };
-}
-const esc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
-
 /** Abre el calendario del dispositivo con el evento ya rellenado. */
 export function addToCalendar(ev, ticketId, urlEvento) {
-  const r = rango(ev);
-  if (!r) return false;
-  const lugar = lugarDe(ev);
   const detalle = `${t("Tu entrada:")} ${ticketId}\n${urlEvento}`;
+  const google = enlaceGoogleCalendar(ev, detalle);
+  if (!google) return false; // sin fecha
   // Android: Google Calendar abre el evento listo para guardar.
   if (/android/i.test(navigator.userAgent)) {
-    const q = new URLSearchParams({ action: "TEMPLATE", text: ev.title || "Evento", dates: `${r.inicio}/${r.fin}`, details: detalle, location: lugar });
-    window.open(`https://calendar.google.com/calendar/render?${q}`, "_blank", "noopener");
+    window.open(google, "_blank", "noopener");
     return true;
   }
   // iPhone, Mac y demás: archivo .ics, que el sistema abre en su calendario.
-  const ics = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Scan In//Entradas//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-    "BEGIN:VEVENT", `UID:${ticketId}@tapin`, `DTSTAMP:${utc(new Date().toISOString().slice(0, 10), "00:00", -5) }`,
-    `DTSTART:${r.inicio}`, `DTEND:${r.fin}`, `SUMMARY:${esc(ev.title || "Evento")}`,
-    lugar ? `LOCATION:${esc(lugar)}` : null, `DESCRIPTION:${esc(detalle)}`, `URL:${urlEvento}`,
-    "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", `DESCRIPTION:${esc(ev.title || "Evento")}`, "END:VALARM",
-    "END:VEVENT", "END:VCALENDAR",
-  ].filter(Boolean).join("\r\n");
+  const ics = archivoIcs(ev, { uid: ticketId, detalle, url: urlEvento });
   descargar(new Blob([ics], { type: "text/calendar;charset=utf-8" }), `${slugArchivo(ev.title)}.ics`);
   return true;
 }

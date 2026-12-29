@@ -37,6 +37,14 @@ Instrucciones de arquitectura, stack y estilo para el asistente de IA.
   `node scripts/brand-assets.mjs`; al regenerar, subir el
   `?v=` de `index.html`.
 
+* **Correos** (`server/mailer.js`): Onest vía `@font-face` desde nuestro dominio
+  (Gmail y Outlook no admiten letras propias: usan la del sistema), cabecera en
+  verde tinta `#052e1c` y recuadro de fecha y lugar en menta `#bbf7d0`
+  (`recuadroEvento`), con "Agregar al calendario" (`GET
+  /api/public/events/:slug/calendar`: .ics en iPhone/Mac, Google en el resto) y
+  "Cómo llegar". Calendario y navegación salen de `shared/calendario.js`, igual
+  que en la entrada. Todo texto de usuarios va con `escHtml`.
+
 ## 🌍 Idioma según el país (`src/lib/i18n.js`)
 * La app está escrita en español; ese texto es la clave. Idiomas: es, en, pt.
   Orden: elección en Mi cuenta → Idioma (`ef_lang`, o `?lang=xx`) → país de la IP
